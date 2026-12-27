@@ -1,5 +1,6 @@
 import type { Metadata } from "next"
 import AnimeClientPage from "./AnimeClientPage"
+import { parseAnimeGenres, formatAnimeStudio } from "@/lib/types"
 
 interface Props {
   params: Promise<{
@@ -14,7 +15,7 @@ export async function generateMetadata(
 
   try {
     const res = await fetch(
-      `https://api.ammaricano.my.id/api/otakudesu/detail/${encodeURIComponent(slug)}`,
+      `https://api.ammaricano.id/api/otakudesu/detail/${encodeURIComponent(slug)}`,
       { cache: "no-store" }
     )
 
@@ -23,15 +24,15 @@ export async function generateMetadata(
 
     if (!anime) {
       return {
-        title: "Anime not found - Arnime",
-        description: "Anime tidak ditemukan di Arnime",
+        title: "Anime not found - NexNime",
+        description: "Anime tidak ditemukan di NexNime",
       }
     }
 
-    const title = `${anime.title} Sub Indo - Arnime`
+    const title = `${anime.title} Sub Indo - NexNime`
     const description =
       anime.synopsis?.replace(/\s+/g, " ").slice(0, 160) ||
-      `Nonton anime ${anime.title} sub indo terbaru di Arnime`
+      `Nonton anime ${anime.title} sub indo terbaru di NexNime`
 
     return {
       title,
@@ -40,7 +41,7 @@ export async function generateMetadata(
         title,
         description,
         type: "video.tv_show",
-        siteName: "Arnime",
+        siteName: "NexNime",
         images: [
           {
             url: anime.poster,
@@ -59,8 +60,8 @@ export async function generateMetadata(
     }
   } catch {
     return {
-      title: "Arnime - Anime Detail",
-      description: "Detail anime terbaru di Arnime",
+      title: "NexNime - Anime Detail",
+      description: "Detail anime terbaru di NexNime",
     }
   }
 }
@@ -72,7 +73,7 @@ export default async function Page({ params }: Props) {
   let structuredData: object | null = null
   try {
     const res = await fetch(
-      `https://api.ammaricano.my.id/api/otakudesu/detail/${encodeURIComponent(slug)}`,
+      `https://api.ammaricano.id/api/otakudesu/detail/${encodeURIComponent(slug)}`,
       { cache: 'no-store' }
     )
     const json = await res.json()
@@ -84,9 +85,9 @@ export default async function Page({ params }: Props) {
         name: anime.title,
         description: anime.synopsis?.slice(0, 300),
         image: anime.poster,
-        genre: anime.genre?.split(',').map((g: string) => g.trim()),
+        genre: parseAnimeGenres(anime.genre).map((g) => g.name),
         numberOfEpisodes: anime.total_episode,
-        productionCompany: anime.studio ? { '@type': 'Organization', name: anime.studio } : undefined,
+        productionCompany: anime.studio ? { '@type': 'Organization', name: formatAnimeStudio(anime.studio) } : undefined,
         datePublished: anime.release_date,
         aggregateRating: anime.score
           ? { '@type': 'AggregateRating', ratingValue: anime.score, bestRating: '10' }

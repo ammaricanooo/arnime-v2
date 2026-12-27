@@ -1,8 +1,8 @@
 'use client'
 
 import {
-  House, GalleryVertical, Users,
-  MoreHorizontal, Calendar, Tv, History,
+  House, GalleryVertical,
+  MoreHorizontal, Calendar, History,
   Settings, Star, LogIn, LogOut, X, Download,
 } from 'lucide-react'
 import { useState, useEffect, useRef } from 'react'
@@ -15,25 +15,19 @@ interface BottomNavProps {
   onTabChange: (tab: string) => void
 }
 
-// Items always visible in the bottom bar
 const PRIMARY_ITEMS = [
-  { id: 'home', label: 'Home', icon: House },
-  { id: 'comic', label: 'Comic', icon: GalleryVertical },
-  { id: 'livetv', label: 'Live TV', icon: Tv },
-  { id: 'watchhistory', label: 'Watch History', icon: History },
-  
+  { id: 'home', label: 'Anime', icon: House },
+  { id: 'schedule', label: 'Jadwal', icon: Calendar },
+  { id: 'comic', label: 'Komik', icon: GalleryVertical },
+  { id: 'watchhistory', label: 'Riwayat', icon: History },
 ]
 
-// Items in the "More" drawer
 const MORE_ITEMS = [
-  { id: 'schedule', label: 'Schedule', icon: Calendar },
-  { id: 'favorites', label: 'Favorites', icon: Star },
-  { id: 'watchparty', label: 'Party', icon: Users },
-  { id: 'settings', label: 'Settings', icon: Settings },
-  { id: 'download', label: 'Download App', icon: Download },
+  { id: 'favorites', label: 'Favorit', icon: Star },
+  { id: 'download', label: 'Unduh', icon: Download },
+  { id: 'settings', label: 'Setelan', icon: Settings },
 ]
 
-// Tabs that live in the "More" drawer (for active indicator on the More button)
 const MORE_IDS = new Set(MORE_ITEMS.map((i) => i.id))
 
 export default function BottomNav({ activeTab, onTabChange }: BottomNavProps) {
@@ -44,25 +38,16 @@ export default function BottomNav({ activeTab, onTabChange }: BottomNavProps) {
   const { user } = useAuth()
   const { busy, loginWith, logout } = useAuthActions(user)
 
-  // Close drawer on outside tap
   useEffect(() => {
-  if (!drawerOpen) return
-
-  const handler = (e: MouseEvent) => {
-    if (drawerRef.current && !drawerRef.current.contains(e.target as Node)) {
-      setDrawerOpen(false)
+    if (!drawerOpen) return
+    const handler = (e: MouseEvent) => {
+      if (drawerRef.current && !drawerRef.current.contains(e.target as Node)) {
+        setDrawerOpen(false)
+      }
     }
-  }
-
-  document.addEventListener('click', handler)
-
-  return () => {
-    document.removeEventListener('click', handler)
-  }
-}, [drawerOpen])
-
-  // Close drawer on route change
-  useEffect(() => { setDrawerOpen(false) }, [activeTab])
+    document.addEventListener('click', handler)
+    return () => document.removeEventListener('click', handler)
+  }, [drawerOpen])
 
   const handleSelect = (id: string) => {
     onTabChange(id)
@@ -73,73 +58,64 @@ export default function BottomNav({ activeTab, onTabChange }: BottomNavProps) {
 
   return (
     <>
-      {/* Backdrop */}
       {drawerOpen && (
         <div
-          className="md:hidden fixed inset-0 bg-black/40 z-40"
+          className="md:hidden fixed inset-0 bg-black/60 z-40"
           aria-hidden="true"
           onClick={() => setDrawerOpen(false)}
         />
       )}
 
-      {/* More drawer — slides up from bottom nav */}
       <div
         ref={drawerRef}
         onClick={(e) => e.stopPropagation()}
         onMouseDown={(e) => e.stopPropagation()}
         onTouchStart={(e) => e.stopPropagation()}
-        className={`md:hidden fixed left-0 right-0 z-50 bg-white dark:bg-slate-900 border-t border-slate-200 dark:border-slate-800 rounded-t-2xl shadow-2xl transition-transform duration-300 ease-out ${drawerOpen ? 'translate-y-0' : 'translate-y-full'
-          }`}
+        className={`md:hidden fixed left-0 right-0 z-50 bg-[#f7f7f5] dark:bg-[#141414] border-t border-zinc-300 dark:border-zinc-800 shadow-2xl transition-transform duration-300 ease-out ${
+          drawerOpen ? 'translate-y-0' : 'translate-y-full pointer-events-none'
+        }`}
         style={{ bottom: 'calc(4rem + env(safe-area-inset-bottom))' }}
       >
-        {/* Drag handle */}
-        <div className="flex justify-center pt-3 pb-1">
-          <div className="w-10 h-1 bg-slate-200 dark:bg-slate-700 rounded-full" />
-        </div>
-
-        <div className="px-4 pb-4 pt-2">
-          {/* Menu grid */}
-          <div className="grid grid-cols-3 gap-2 mb-3">
+        <div className="p-4">
+          <div className="grid grid-cols-3 border border-zinc-300 dark:border-zinc-800 divide-x divide-zinc-300 dark:divide-zinc-800 mb-4 bg-white dark:bg-[#0c0c0c]">
             {MORE_ITEMS.map(({ id, label, icon: Icon }) => {
               const isActive = activeTab === id
               return (
                 <button
                   key={id}
                   onClick={() => handleSelect(id)}
-                  className={`flex flex-col items-center gap-1.5 py-3 px-2 rounded-xl transition-colors ${isActive
-                      ? 'bg-indigo-50 dark:bg-indigo-900/30 text-indigo-600 dark:text-indigo-400'
-                      : 'text-slate-600 dark:text-slate-400 hover:bg-slate-50 dark:hover:bg-slate-800'
-                    }`}
+                  className={`flex flex-col items-center gap-1.5 py-3 px-2 transition-colors ${
+                    isActive
+                      ? 'bg-red-600 text-white'
+                      : 'text-zinc-600 dark:text-zinc-400 hover:bg-zinc-100 dark:hover:bg-white/5'
+                  }`}
                 >
-                  <Icon className={`w-5 h-5 ${isActive ? 'scale-110' : ''} transition-transform`} />
-                  <span className="text-[10px] font-medium leading-none">{label}</span>
+                  <Icon className="w-4 h-4" />
+                  <span className="text-[10px] font-bold uppercase tracking-wider leading-none">{label}</span>
                 </button>
               )
             })}
           </div>
 
-          {/* Divider */}
-          <div className="h-px bg-slate-100 dark:bg-slate-800 mb-3" />
-
-          {/* User section */}
           {user ? (
-            <div className="flex items-center gap-3 px-1">
+            <div className="flex items-center gap-3 pt-1">
               <img
-                src={user.photoURL || '/default-avatar.png'}
+                src={user.photoURL || '/default-avatar.svg'}
                 alt="avatar"
-                className="w-9 h-9 rounded-full object-cover shrink-0 border-2 border-slate-100 dark:border-slate-700"
+                onError={(e) => { e.currentTarget.src = '/default-avatar.svg' }}
+                className="w-9 h-9 object-cover shrink-0 border border-zinc-300 dark:border-zinc-700"
                 referrerPolicy="no-referrer"
               />
               <div className="flex-1 min-w-0">
-                <p className="text-sm font-semibold text-slate-900 dark:text-slate-100 truncate leading-tight">
+                <p className="text-xs font-bold uppercase tracking-wider text-zinc-900 dark:text-white truncate">
                   {user.displayName}
                 </p>
-                <p className="text-xs text-slate-400 truncate">{user.email}</p>
+                <p className="text-[11px] text-zinc-500 truncate">{user.email}</p>
               </div>
               <button
                 onClick={() => { logout(); setDrawerOpen(false) }}
                 disabled={busy}
-                className="flex items-center gap-1.5 px-3 py-2 bg-red-50 dark:bg-red-900/20 text-red-600 dark:text-red-400 rounded-xl text-xs font-semibold transition-colors hover:bg-red-100 disabled:opacity-60 shrink-0"
+                className="flex items-center gap-1.5 px-3 py-2 border border-red-600 text-red-600 text-[11px] font-bold uppercase tracking-wider hover:bg-red-600 hover:text-white transition-colors disabled:opacity-60 shrink-0"
               >
                 <LogOut className="w-3.5 h-3.5" />
                 Keluar
@@ -149,61 +125,57 @@ export default function BottomNav({ activeTab, onTabChange }: BottomNavProps) {
             <button
               onClick={() => { setLoginModalOpen(true); setDrawerOpen(false) }}
               disabled={busy}
-              className="w-full flex items-center justify-center gap-2 py-3 bg-indigo-600 hover:bg-indigo-700 text-white rounded-xl text-sm font-semibold transition-colors disabled:opacity-60"
+              className="w-full flex items-center justify-center gap-2 py-3 bg-red-600 hover:bg-red-700 text-white text-xs font-bold uppercase tracking-widest transition-colors disabled:opacity-60"
             >
               <LogIn className="w-4 h-4" />
-              Sign in
+              Masuk Akun
             </button>
           )}
         </div>
       </div>
 
-      {/* Bottom nav bar */}
       <nav
-        className="md:hidden fixed bottom-0 left-0 right-0 z-50 bg-white dark:bg-slate-900 border-t border-slate-200 dark:border-slate-800"
+        className="md:hidden fixed bottom-0 left-0 right-0 z-50 bg-[#f7f7f5]/95 dark:bg-[#0c0c0c]/95 backdrop-blur-sm border-t border-zinc-300 dark:border-zinc-800"
         style={{ paddingBottom: 'env(safe-area-inset-bottom)' }}
       >
-        <div className="flex h-16">
+        <div className="flex h-16 divide-x divide-zinc-200/70 dark:divide-zinc-800/70">
           {PRIMARY_ITEMS.map(({ id, label, icon: Icon }) => {
             const isActive = activeTab === id
             return (
               <button
                 key={id}
-                onClick={() => onTabChange(id)}
-                className={`flex-1 flex flex-col items-center justify-center gap-1 relative transition-colors ${isActive
-                    ? 'text-indigo-600 dark:text-indigo-400'
-                    : 'text-slate-400 dark:text-slate-500'
-                  }`}
+                onClick={() => handleSelect(id)}
+                className={`flex-1 flex flex-col items-center justify-center gap-1 relative transition-colors ${
+                  isActive
+                    ? 'text-red-600 dark:text-white'
+                    : 'text-zinc-500 dark:text-zinc-500'
+                }`}
                 aria-label={label}
               >
                 {isActive && (
-                  <span className="absolute top-0 left-1/2 -translate-x-1/2 w-6 h-0.5 bg-indigo-600 dark:bg-indigo-400 rounded-full" />
+                  <span className="absolute top-0 left-0 right-0 h-0.5 bg-red-600" />
                 )}
-                <Icon className={`w-5 h-5 ${isActive ? 'scale-110' : ''} transition-transform`} />
-                <span className="text-[10px] font-medium leading-none">{label}</span>
+                <Icon className="w-4 h-4" />
+                <span className="text-[10px] font-bold uppercase tracking-wider leading-none">{label}</span>
               </button>
             )
           })}
 
-          {/* More button */}
           <button
             onClick={() => setDrawerOpen((v) => !v)}
-            className={`flex-1 flex flex-col items-center justify-center gap-1 relative transition-colors ${isMoreActive || drawerOpen
-                ? 'text-indigo-600 dark:text-indigo-400'
-                : 'text-slate-400 dark:text-slate-500'
-              }`}
+            className={`flex-1 flex flex-col items-center justify-center gap-1 relative transition-colors ${
+              isMoreActive || drawerOpen
+                ? 'text-red-600 dark:text-white'
+                : 'text-zinc-500 dark:text-zinc-500'
+            }`}
             aria-label="More"
             aria-expanded={drawerOpen}
           >
             {(isMoreActive || drawerOpen) && (
-              <span className="absolute top-0 left-1/2 -translate-x-1/2 w-6 h-0.5 bg-indigo-600 dark:bg-indigo-400 rounded-full" />
+              <span className="absolute top-0 left-0 right-0 h-0.5 bg-red-600" />
             )}
-            {drawerOpen ? (
-              <X className="w-5 h-5 scale-110 transition-transform" />
-            ) : (
-              <MoreHorizontal className={`w-5 h-5 ${isMoreActive ? 'scale-110' : ''} transition-transform`} />
-            )}
-            <span className="text-[10px] font-medium leading-none">More</span>
+            {drawerOpen ? <X className="w-4 h-4" /> : <MoreHorizontal className="w-4 h-4" />}
+            <span className="text-[10px] font-bold uppercase tracking-wider leading-none">Menu</span>
           </button>
         </div>
       </nav>

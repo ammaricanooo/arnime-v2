@@ -367,7 +367,7 @@ import { API_ENDPOINTS, ERROR_MESSAGES, REVALIDATION_TIMES } from '@/lib/constan
 const anime = await fetchJson(API_ENDPOINTS.OTAKUDESU.DETAIL)
 
 // ❌ AVOID: Magic strings scattered everywhere
-const anime = await fetchJson('https://api.ammaricano.my.id/api/otakudesu/detail')
+const anime = await fetchJson('https://api.ammaricano.id/api/otakudesu/detail')
 ```
 
 ### 4. Component Organization

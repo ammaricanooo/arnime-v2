@@ -1,6 +1,6 @@
 import type { MetadataRoute } from 'next'
 
-const BASE_URL = 'https://arnime.vercel.app'
+const BASE_URL = 'https://nexnime.vercel.app'
 
 export default function robots(): MetadataRoute.Robots {
   return {

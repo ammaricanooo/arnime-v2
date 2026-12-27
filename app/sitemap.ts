@@ -1,6 +1,6 @@
 import type { MetadataRoute } from 'next'
 
-const BASE_URL = 'https://arnime.vercel.app'
+const BASE_URL = 'https://nexnime.vercel.app'
 
 export default function sitemap(): MetadataRoute.Sitemap {
   return [
@@ -27,12 +27,6 @@ export default function sitemap(): MetadataRoute.Sitemap {
       lastModified: new Date(),
       changeFrequency: 'daily',
       priority: 0.8,
-    },
-    {
-      url: `${BASE_URL}/livetv`,
-      lastModified: new Date(),
-      changeFrequency: 'weekly',
-      priority: 0.7,
     },
     {
       url: `${BASE_URL}/search`,

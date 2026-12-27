@@ -1,8 +1,8 @@
 "use client"
 
 import { useParams, notFound } from 'next/navigation'
-import { useEffect, useState, useRef } from 'react'
-import { ArrowLeft, ChevronLeft, ChevronRight } from "lucide-react"
+import { useEffect, useState } from 'react'
+import { ChevronLeft, ChevronRight, BookOpen, AlertCircle } from "lucide-react"
 import { useRouter } from "next/navigation"
 import { useComicGap } from "@/lib/useComicGap"
 import useAuth from "@/lib/useAuth"
@@ -10,19 +10,25 @@ import { doc, setDoc } from "firebase/firestore"
 import { db } from "@/lib/firebase"
 import { API } from "@/lib/constants"
 import BackButton from "@/components/ui/BackButton"
+import type { ChapterData } from "@/lib/types"
 
 const ChapterSkeleton = () => (
   <div className="max-w-2xl mx-auto animate-pulse space-y-2 px-0">
     {Array.from({ length: 5 }, (_, i) => (
-      <div key={i} className="w-full bg-slate-200 dark:bg-slate-800" style={{ height: `${180 + (i % 3) * 60}px` }} />
+      <div key={i} className="w-full bg-slate-200 dark:bg-slate-800" style={{ height: `${220 + (i % 3) * 60}px` }} />
     ))}
   </div>
 )
 
-interface ChapterData {
-  images: string[]
-  prev: string | null
-  next: string | null
+function isChapterUrl(url: string | null | undefined, comicSlug?: string): boolean {
+  if (!url) return false
+  const extracted = extractChapterSlug(url)
+  if (comicSlug && extracted === comicSlug) return false
+  return url.includes('/baca/') || url.includes('-chapter-') || /\/ch-\d+/i.test(url)
+}
+
+function extractChapterSlug(url: string): string {
+  return url.split('/').filter(Boolean).pop() ?? ''
 }
 
 export default function ComicChapterPage() {
@@ -34,19 +40,16 @@ export default function ComicChapterPage() {
   const { comicGap } = useComicGap()
   const [chapter, setChapter] = useState<ChapterData | null>(null)
   const [comicTitle, setComicTitle] = useState('')
-  const [comicPoster, setComicPoster] = useState('')
   const [loading, setLoading] = useState(true)
   const [error, setError] = useState<string | null>(null)
   const [showNav, setShowNav] = useState(false)
 
-  // Show floating nav after scroll
+  // Show floating nav after window scroll
   useEffect(() => {
-    const main = document.querySelector('main')
-    if (!main) return
-    const onScroll = () => setShowNav(main.scrollTop > 80)
+    const onScroll = () => setShowNav(window.scrollY > 120)
     onScroll()
-    main.addEventListener('scroll', onScroll, { passive: true })
-    return () => main.removeEventListener('scroll', onScroll)
+    window.addEventListener('scroll', onScroll, { passive: true })
+    return () => window.removeEventListener('scroll', onScroll)
   }, [])
 
   useEffect(() => {
@@ -56,56 +59,66 @@ export default function ComicChapterPage() {
       setLoading(true)
       setError(null)
       try {
-        // 1. Get comic detail to find chapter URL
-        const detailRes = await fetch(API.komiku.detail(API.komiku.comicUrl(slug!)))
-        const detailJson = await detailRes.json()
+        // Fetch chapter images directly using slug
+        const [chapterRes, detailRes] = await Promise.allSettled([
+          fetch(API.komiku.chapter(chapterSlug!)).then((r) => r.json()),
+          fetch(API.komiku.detail(slug!)).then((r) => r.json()),
+        ])
 
-        let chapterUrl = ''
-        if (detailJson.success && detailJson.result) {
-          setComicTitle(detailJson.result.title ?? '')
-          setComicPoster(detailJson.result.thumbnail ?? '')
-          const found = detailJson.result.chapters?.find((ch: { url: string }) => {
-            return ch.url.split('/').filter(Boolean).pop() === chapterSlug
-          })
-          chapterUrl = found?.url ?? ''
+        let loadedChapter: ChapterData | null = null
+        let title = ''
+        let poster = ''
+
+        if (detailRes.status === 'fulfilled' && detailRes.value?.success && detailRes.value?.result) {
+          title = detailRes.value.result.title ?? ''
+          poster = detailRes.value.result.thumbnail ?? ''
+          setComicTitle(title)
         }
 
-        if (!chapterUrl) {
-          setError('Chapter not found')
+        if (chapterRes.status === 'fulfilled' && chapterRes.value?.success && chapterRes.value?.result) {
+          loadedChapter = chapterRes.value.result
+        } else if (detailRes.status === 'fulfilled' && detailRes.value?.result?.chapters) {
+          // Fallback: look for chapter URL in detail response if slug lookup failed
+          const found = detailRes.value.result.chapters.find((ch: { url: string; slug?: string }) => {
+            const s = ch.slug || ch.url.split('/').filter(Boolean).pop()
+            return s === chapterSlug
+          })
+          if (found?.url) {
+            const fallbackRes = await fetch(API.komiku.chapter(found.url)).then((r) => r.json())
+            if (fallbackRes?.success && fallbackRes?.result) {
+              loadedChapter = fallbackRes.result
+            }
+          }
+        }
+
+        if (!loadedChapter || !loadedChapter.images || loadedChapter.images.length === 0) {
+          setError('Gambar chapter tidak ditemukan atau gagal dimuat')
           return
         }
 
-        // 2. Fetch chapter images
-        const chRes = await fetch(API.komiku.chapter(chapterUrl))
-        const chJson = await chRes.json()
+        setChapter(loadedChapter)
 
-        if (chJson.success && chJson.result) {
-          setChapter(chJson.result)
-
-          // 3. Save history — unique per chapter: {uid}_{comicSlug}_{chapterSlug}
-          if (user && slug) {
-            const historyKey = `${user.uid}_${slug}_${chapterSlug}`
-            await setDoc(
-              doc(db, 'history', historyKey),
-              {
-                userId: user.uid,
-                comicSlug: slug,
-                slug: chapterSlug,           // chapter slug as the "episode"
-                title: detailJson.result?.title ?? '',
-                poster: detailJson.result?.thumbnail ?? '',
-                lastEpisodeName: chapterSlug,
-                lastEpisodeSlug: chapterSlug,
-                type: 'comic',
-                lastWatched: new Date().toISOString(),
-              },
-              { merge: true }
-            ).catch(() => {})
-          }
-        } else {
-          setError('Failed to load chapter')
+        // Save history in Firestore
+        if (user && slug) {
+          const historyKey = `${user.uid}_${slug}_${chapterSlug}`
+          setDoc(
+            doc(db, 'history', historyKey),
+            {
+              userId: user.uid,
+              comicSlug: slug,
+              slug: chapterSlug,
+              title: title || loadedChapter.title || slug,
+              poster: poster,
+              lastEpisodeName: loadedChapter.title || chapterSlug,
+              lastEpisodeSlug: chapterSlug,
+              type: 'comic',
+              lastWatched: new Date().toISOString(),
+            },
+            { merge: true }
+          ).catch(() => {})
         }
       } catch {
-        setError('Failed to load chapter')
+        setError('Gagal memuat chapter komik')
       } finally {
         setLoading(false)
       }
@@ -118,38 +131,54 @@ export default function ComicChapterPage() {
   if (loading) return <ChapterSkeleton />
   if (error || !chapter) return (
     <div className="min-h-[50vh] flex flex-col items-center justify-center text-center gap-4 p-4">
-      <p className="text-slate-600 dark:text-slate-400 font-medium">{error ?? 'Chapter not found'}</p>
-      <BackButton href={`/comic/${slug}`} label="Back to Comic" />
+      <AlertCircle className="w-12 h-12 text-red-500" />
+      <p className="text-slate-700 dark:text-slate-300 font-bold">{error ?? 'Chapter not found'}</p>
+      <BackButton href={`/comic/${slug}`} label="Kembali ke Detail Komik" />
     </div>
   )
 
+  const hasPrev = isChapterUrl(chapter.prev, slug)
+  const hasNext = isChapterUrl(chapter.next, slug)
+
   const navigate = (url: string | null) => {
-    if (!url) return
-    const nextSlug = url.split('/').filter(Boolean).pop() ?? ''
-    router.push(`/comic/${slug}/chapter/${nextSlug}`)
+    if (!url || !isChapterUrl(url, slug)) return
+    const nextSlug = extractChapterSlug(url)
+    if (nextSlug) {
+      router.push(`/comic/${slug}/chapter/${nextSlug}`)
+    }
   }
+
+  const cleanChapterName = chapter.title || chapterSlug.replace(/-/g, ' ')
 
   return (
     <div className="relative max-w-2xl pb-24 -mx-3 md:mx-auto">
       {/* Top nav */}
-      <div className="flex items-center justify-between px-3 pb-4 gap-3">
-        <BackButton href={`/comic/${slug}`} label="Back" />
-        <div className="flex items-center gap-2">
+      <div className="flex items-center justify-between px-3 pb-4 gap-3 border-b border-zinc-300 dark:border-zinc-800 mb-3">
+        <BackButton href={`/comic/${slug}`} label="Detail" />
+
+        <div className="text-center truncate max-w-[200px] sm:max-w-[300px]">
+          <p className="text-xs font-bold text-zinc-950 dark:text-white truncate">{comicTitle || slug}</p>
+          <p className="text-[10px] font-semibold uppercase tracking-[0.12em] text-zinc-400 truncate">{cleanChapterName}</p>
+        </div>
+
+        <div className="flex items-center border border-zinc-300 dark:border-zinc-800 divide-x divide-zinc-300 dark:divide-zinc-800 bg-white dark:bg-[#141414]">
           <button
             onClick={() => navigate(chapter.prev)}
-            disabled={!chapter.prev}
-            className="p-2.5 bg-white dark:bg-slate-800 border border-slate-200 dark:border-slate-700 rounded-xl text-slate-500 hover:text-indigo-600 hover:border-indigo-400 transition-all disabled:opacity-30 disabled:cursor-not-allowed"
+            disabled={!hasPrev}
+            className="p-2.5 text-zinc-700 dark:text-zinc-300 hover:text-red-600 transition-colors disabled:opacity-25 disabled:cursor-not-allowed cursor-pointer"
             aria-label="Previous chapter"
+            title="Chapter Sebelumnya"
           >
-            <ChevronLeft className="w-5 h-5" />
+            <ChevronLeft className="w-4 h-4" />
           </button>
           <button
             onClick={() => navigate(chapter.next)}
-            disabled={!chapter.next}
-            className="p-2.5 bg-white dark:bg-slate-800 border border-slate-200 dark:border-slate-700 rounded-xl text-slate-500 hover:text-indigo-600 hover:border-indigo-400 transition-all disabled:opacity-30 disabled:cursor-not-allowed"
+            disabled={!hasNext}
+            className="p-2.5 text-zinc-700 dark:text-zinc-300 hover:text-red-600 transition-colors disabled:opacity-25 disabled:cursor-not-allowed cursor-pointer"
             aria-label="Next chapter"
+            title="Chapter Selanjutnya"
           >
-            <ChevronRight className="w-5 h-5" />
+            <ChevronRight className="w-4 h-4" />
           </button>
         </div>
       </div>
@@ -160,11 +189,42 @@ export default function ComicChapterPage() {
           <img
             key={i}
             src={img}
-            alt={`Page ${i + 1}`}
-            className="w-full block"
-            loading="lazy"
+            alt={`Halaman ${i + 1}`}
+            className="w-full block bg-zinc-100 dark:bg-zinc-900"
+            loading={i < 3 ? 'eager' : 'lazy'}
           />
         ))}
+      </div>
+
+      {/* Chapter End Navigation */}
+      <div className="mt-8 px-4 py-6 text-center space-y-4 bg-white dark:bg-[#141414] border border-zinc-300 dark:border-zinc-800 mx-3">
+        <p className="text-xs font-bold uppercase tracking-[0.14em] text-zinc-700 dark:text-zinc-300">
+          Selesai membaca · {cleanChapterName}
+        </p>
+        <div className="flex flex-wrap items-center justify-center gap-2">
+          {hasPrev && (
+            <button
+              onClick={() => navigate(chapter.prev)}
+              className="flex items-center gap-1.5 px-4 py-2 bg-zinc-50 dark:bg-zinc-900 border border-zinc-300 dark:border-zinc-700 hover:border-red-600 text-zinc-900 dark:text-zinc-200 text-xs font-bold uppercase tracking-[0.12em] transition-colors cursor-pointer"
+            >
+              <ChevronLeft className="w-4 h-4" /> Prev Chapter
+            </button>
+          )}
+          <button
+            onClick={() => router.push(`/comic/${slug}`)}
+            className="flex items-center gap-1.5 px-4 py-2 bg-white dark:bg-[#141414] border border-zinc-300 dark:border-zinc-700 text-zinc-900 dark:text-white text-xs font-bold uppercase tracking-[0.12em] hover:border-red-600 transition-colors cursor-pointer"
+          >
+            <BookOpen className="w-4 h-4 text-red-600" /> Daftar Chapter
+          </button>
+          {hasNext && (
+            <button
+              onClick={() => navigate(chapter.next)}
+              className="flex items-center gap-1.5 px-4 py-2 bg-red-600 hover:bg-red-700 text-white text-xs font-bold uppercase tracking-[0.12em] transition-colors cursor-pointer"
+            >
+              Next Chapter <ChevronRight className="w-4 h-4" />
+            </button>
+          )}
+        </div>
       </div>
 
       {/* Floating bottom nav — appears after scroll */}
@@ -173,26 +233,26 @@ export default function ComicChapterPage() {
           showNav ? 'opacity-100 translate-y-0 pointer-events-auto' : 'opacity-0 translate-y-4 pointer-events-none'
         }`}
       >
-        <div className="flex items-center justify-between gap-2 p-2 bg-white/90 dark:bg-slate-900/90 backdrop-blur-xl border border-slate-200 dark:border-slate-700 rounded-2xl shadow-xl">
+        <div className="flex items-center justify-between gap-2 p-1.5 bg-white/95 dark:bg-[#141414]/95 backdrop-blur-xl border border-zinc-300 dark:border-zinc-700">
           <button
             onClick={() => navigate(chapter.prev)}
-            disabled={!chapter.prev}
-            className="flex items-center gap-1.5 px-4 py-2 text-sm font-semibold text-slate-700 dark:text-slate-200 hover:bg-indigo-600 hover:text-white rounded-xl transition-all disabled:opacity-25"
+            disabled={!hasPrev}
+            className="flex items-center gap-1 px-3 py-2 text-xs font-bold uppercase tracking-[0.12em] text-zinc-800 dark:text-zinc-200 hover:bg-red-600 hover:text-white transition-colors disabled:opacity-25 cursor-pointer disabled:cursor-not-allowed"
           >
             <ChevronLeft className="w-4 h-4" /> Prev
           </button>
 
-          <div className="text-center">
-            <p className="text-[10px] font-bold text-slate-400 uppercase tracking-widest leading-none">Chapter</p>
-            <p className="text-xs font-bold text-indigo-600 dark:text-indigo-400">
+          <div className="text-center px-2 min-w-0">
+            <p className="text-[9px] font-bold text-zinc-400 uppercase tracking-[0.18em] leading-none">Chapter</p>
+            <p className="text-xs font-black text-red-600 truncate max-w-[120px] mt-0.5 tabular-nums">
               {chapterSlug.split('-').pop()}
             </p>
           </div>
 
           <button
             onClick={() => navigate(chapter.next)}
-            disabled={!chapter.next}
-            className="flex items-center gap-1.5 px-4 py-2 text-sm font-semibold text-slate-700 dark:text-slate-200 hover:bg-indigo-600 hover:text-white rounded-xl transition-all disabled:opacity-25"
+            disabled={!hasNext}
+            className="flex items-center gap-1 px-3 py-2 text-xs font-bold uppercase tracking-[0.12em] text-zinc-800 dark:text-zinc-200 hover:bg-red-600 hover:text-white transition-colors disabled:opacity-25 cursor-pointer disabled:cursor-not-allowed"
           >
             Next <ChevronRight className="w-4 h-4" />
           </button>

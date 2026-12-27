@@ -14,12 +14,17 @@ export interface AnimeItem {
   newest_release_date?: string
   lastEpisodeName?: string
   lastEpisodeSlug?: string
-  source?: 'animasu'
 }
 
 export interface EpisodeItem {
   episode: string
   slug: string
+}
+
+export interface GenreItem {
+  name: string
+  slug?: string
+  otakudesu_url?: string
 }
 
 export interface AnimeDetail {
@@ -32,12 +37,47 @@ export interface AnimeDetail {
   total_episode?: string
   duration?: string
   release_date?: string
-  studio?: string
-  genre?: string
+  studio?: string | string[]
+  producer?: string[]
+  genre?: string | GenreItem[]
   synopsis?: string
   episodes?: EpisodeItem[]
   batch?: EpisodeItem[]
   lengkap?: EpisodeItem[]
+}
+
+export function formatAnimeStudio(studio: string | string[] | undefined): string {
+  if (!studio) return '—'
+  if (Array.isArray(studio)) {
+    const joined = studio.map((s) => s.trim()).filter(Boolean).join(', ')
+    return joined || '—'
+  }
+  return studio.trim() || '—'
+}
+
+export function parseAnimeGenres(genre: unknown): Array<{ name: string; slug?: string }> {
+  if (!genre) return []
+  if (Array.isArray(genre)) {
+    return genre.map((g) => {
+      if (typeof g === 'string') return { name: g.trim(), slug: g.trim().toLowerCase() }
+      if (typeof g === 'object' && g !== null && 'name' in g) {
+        const item = g as { name?: string; slug?: string }
+        return {
+          name: item.name ?? '',
+          slug: item.slug ?? item.name?.toLowerCase() ?? '',
+        }
+      }
+      return { name: String(g), slug: String(g).toLowerCase() }
+    })
+  }
+  if (typeof genre === 'string') {
+    return genre
+      .split(',')
+      .map((g) => g.trim())
+      .filter(Boolean)
+      .map((name) => ({ name, slug: name.toLowerCase() }))
+  }
+  return []
 }
 
 export interface EpisodeDetail {
@@ -56,8 +96,10 @@ export interface EpisodeDetail {
 export interface Comic {
   title: string
   link: string
+  slug?: string
   thumb?: string
   image?: string
+  thumbnail?: string
   genre?: string
   latest_chapter?: string
   info?: string
@@ -80,6 +122,7 @@ export interface ComicChapter {
   url: string
   date: string
   views: number
+  slug?: string
 }
 
 export interface ComicDetail {
@@ -99,6 +142,11 @@ export interface ChapterData {
   images: string[]
   prev: string | null
   next: string | null
+  title?: string
+  slug?: string
+  url?: string
+  manga_url?: string
+  total_images?: number
 }
 
 // ─── Schedule ────────────────────────────────────────────────────────────────
@@ -111,41 +159,6 @@ export interface ScheduleAnime {
 export interface ScheduleDay {
   hari: string
   anime: ScheduleAnime[]
-}
-
-// ─── Live TV ─────────────────────────────────────────────────────────────────
-
-export interface Channel {
-  name: string
-  url: string
-  referer?: string
-  origin?: string
-}
-
-// ─── Animasu ─────────────────────────────────────────────────────────────────
-
-export interface AnimasuMirror {
-  quality: string
-  src: string
-}
-
-export interface AnimasuDetail {
-  title: string
-  altTitle: string
-  synopsis: string
-  genres: string[]
-  status: string
-  release: string
-  type: string
-  duration: string
-  studio: string
-  rating: string
-  playData: {
-    result: {
-      mirrors: AnimasuMirror[]
-      animeName: string
-    }
-  }
 }
 
 // ─── Firestore ───────────────────────────────────────────────────────────────
@@ -172,37 +185,6 @@ export interface HistoryData {
   id: string
 }
 
-// ─── Watch Party ─────────────────────────────────────────────────────────────
-
-export interface WatchPartyRoom {
-  roomId: string
-  hostId: string
-  hostName: string
-  hostAvatar: string
-  animeSlug: string
-  animeTitle: string
-  animePoster: string
-  episodeSlug: string
-  episodeTitle: string
-  iframeSrc: string
-  members: string[]
-  memberNames: Record<string, string>
-  memberAvatars: Record<string, string>
-  createdAt: { seconds: number; nanoseconds: number } | null
-  expiresAt: number   // Unix ms — client-side expiry check
-  updatedAt: number   // Unix ms — reset on episode change
-}
-
-export interface WatchPartyMessage {
-  id: string
-  userId: string
-  userName: string
-  userAvatar: string
-  text: string
-  type?: 'chat' | 'system'
-  createdAt: { seconds: number } | null
-}
-
 export interface BatchDownloadItem {
   provider: string
   link: string
@@ -227,4 +209,48 @@ export interface LengkapItem {
 export interface LengkapDetail {
   title: string
   lengkap: LengkapItem[]
+}
+
+// ─── YouTube Music ───────────────────────────────────────────────────────────
+
+export interface YTArtist {
+  name: string
+  id?: string
+}
+
+export interface YTSongItem {
+  type: string
+  title: string
+  videoId?: string
+  browseId?: string | null
+  artists?: YTArtist[]
+  album?: string | null
+  duration?: string | null
+  plays?: string | null
+  thumbnail?: string
+  thumbnails?: Array<{ url: string; width: number; height: number }>
+}
+
+export interface YTMusicSearch {
+  topResult?: {
+    title: string
+    type: string
+    subtitle?: string
+    videoId?: string
+    thumbnail?: string
+  }
+  songs?: YTSongItem[]
+  videos?: YTSongItem[]
+  albums?: YTSongItem[]
+  playlists?: YTSongItem[]
+}
+
+export interface YTTrackDetail {
+  title: string
+  videoId: string
+  author?: string
+  duration?: string
+  thumbnail?: string
+  description?: string
+  audioUrl?: string
 }

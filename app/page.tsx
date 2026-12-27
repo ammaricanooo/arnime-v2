@@ -1,42 +1,41 @@
-"use client"
+'use client'
 
-import { useState, useEffect, useRef, useCallback } from "react"
-import { Loader2 } from "lucide-react"
-import { db } from "@/lib/firebase"
-import { doc, setDoc, deleteDoc, collection, query, where, getDocs } from "firebase/firestore"
-import useAuth from "@/lib/useAuth"
-import ContentGrid from "@/components/ContentGrid"
-import HeroSlider, { type SliderItem } from "@/components/HeroSlider"
-import { fetchJson } from "@/lib/fetchJson"
-import { API, MAX_PAGES } from "@/lib/constants"
-import type { AnimeItem } from "@/lib/types"
-import Swal from "sweetalert2"
-import { ChevronDown } from "lucide-react"
-import { useRef as useDropdownRef, useEffect as useDropdownEffect } from "react"
+import { useState, useEffect, useRef, useCallback } from 'react'
+import { Loader2, ChevronDown } from 'lucide-react'
+import { db } from '@/lib/firebase'
+import { doc, setDoc, deleteDoc, collection, query, where, getDocs } from 'firebase/firestore'
+import useAuth from '@/lib/useAuth'
+import ContentGrid from '@/components/ContentGrid'
+import HeroSlider, { type SliderItem } from '@/components/HeroSlider'
+import MediaRow from '@/components/MediaRow'
+import { fetchJson } from '@/lib/fetchJson'
+import { API, MAX_PAGES } from '@/lib/constants'
+import type { AnimeItem } from '@/lib/types'
+import Swal from 'sweetalert2'
 
-interface Genre { name: string; slug: string }
-
-// ─── Filter dropdown (type + genre combined) ──────────────────────────────────
+interface Genre {
+  name: string
+  slug: string
+}
 
 const TYPE_OPTIONS = [
   { id: 'ongoing', label: 'Ongoing' },
   { id: 'complete', label: 'Complete' },
-]
+] as const
 
-interface FilterDropdownProps {
-  types: typeof TYPE_OPTIONS
+function GenreDropdown({
+  genres,
+  selectedGenre,
+  onSelectGenre,
+}: {
   genres: string[]
-  selectedType: string
   selectedGenre: string
-  onSelectType: (t: string) => void
   onSelectGenre: (g: string) => void
-}
-
-function FilterDropdown({ types, genres, selectedType, selectedGenre, onSelectType, onSelectGenre }: FilterDropdownProps) {
+}) {
   const [open, setOpen] = useState(false)
-  const ref = useDropdownRef<HTMLDivElement>(null)
+  const ref = useRef<HTMLDivElement>(null)
 
-  useDropdownEffect(() => {
+  useEffect(() => {
     const handler = (e: MouseEvent) => {
       if (ref.current && !ref.current.contains(e.target as Node)) setOpen(false)
     }
@@ -44,56 +43,34 @@ function FilterDropdown({ types, genres, selectedType, selectedGenre, onSelectTy
     return () => document.removeEventListener('mousedown', handler)
   }, [])
 
-  const label = selectedGenre !== 'All'
-    ? selectedGenre
-    : selectedType === 'ongoing' ? 'Ongoing' : 'Complete'
+  const label = selectedGenre === 'All' ? 'Genre' : selectedGenre
 
   return (
-    <div ref={ref} className="relative w-48">
+    <div ref={ref} className="relative flex-1 min-w-0 sm:flex-none sm:w-44">
       <button
         onClick={() => setOpen((v) => !v)}
-        className="w-full flex items-center justify-between px-3 py-2 bg-white dark:bg-slate-800 border border-slate-200 dark:border-slate-700 rounded-xl text-slate-900 dark:text-slate-100 hover:border-indigo-400 transition-all focus:outline-none focus:ring-2 focus:ring-indigo-500 text-sm"
+        className="w-full flex items-center justify-between px-3 sm:px-3.5 py-2 bg-white dark:bg-[#141414] border border-zinc-300 dark:border-zinc-800 text-zinc-900 dark:text-white hover:border-red-600 transition-colors text-[11px] cursor-pointer"
       >
-        <span className="font-medium truncate">{label}</span>
-        <ChevronDown className={`w-4 h-4 text-slate-400 shrink-0 ml-2 transition-transform ${open ? 'rotate-180' : ''}`} />
+        <span className="font-bold uppercase tracking-[0.12em] truncate">{label}</span>
+        <ChevronDown className={`w-3.5 h-3.5 text-zinc-400 shrink-0 ml-1.5 transition-transform ${open ? 'rotate-180' : ''}`} />
       </button>
 
       {open && (
-        <div className="absolute top-full right-0 mt-1 w-full bg-white dark:bg-slate-800 border border-slate-200 dark:border-slate-700 rounded-xl shadow-lg z-50 overflow-hidden">
-          <div className="max-h-72 overflow-y-auto custom-scroll py-1">
-            {/* Type section */}
-            <p className="px-3 pt-1 pb-1 text-[10px] font-bold text-slate-400 uppercase tracking-widest">Type</p>
-            {types.map((t) => (
+        <div className="absolute top-full right-0 mt-1 w-48 sm:w-56 bg-white dark:bg-[#141414] border border-zinc-300 dark:border-zinc-800 z-50 overflow-hidden">
+          <div className="max-h-72 overflow-y-auto custom-scroll divide-y divide-zinc-200 dark:divide-zinc-800/80">
+            {['All', ...genres].map((genre) => (
               <button
-                key={t.id}
-                onClick={() => { onSelectType(t.id); onSelectGenre('All'); setOpen(false) }}
-                className={`w-full text-left px-3 py-2 text-sm transition-colors ${
-                  selectedGenre === 'All' && selectedType === t.id
-                    ? 'bg-indigo-50 dark:bg-indigo-900/30 text-indigo-600 dark:text-indigo-400 font-semibold'
-                    : 'text-slate-700 dark:text-slate-300 hover:bg-slate-50 dark:hover:bg-slate-700'
+                key={genre}
+                onClick={() => { onSelectGenre(genre); setOpen(false) }}
+                className={`w-full text-left px-3.5 py-2 text-xs transition-colors cursor-pointer ${
+                  selectedGenre === genre
+                    ? 'bg-red-600 text-white font-bold'
+                    : 'text-zinc-700 dark:text-zinc-300 hover:bg-zinc-100 dark:hover:bg-zinc-900'
                 }`}
               >
-                {t.label}
+                {genre === 'All' ? 'Semua Genre' : genre}
               </button>
             ))}
-
-            {/* Genre section */}
-            <div className="border-t border-slate-100 dark:border-slate-700 mt-1 pt-1">
-              <p className="px-3 pt-1 pb-1 text-[10px] font-bold text-slate-400 uppercase tracking-widest">Genre</p>
-              {genres.filter(g => g !== 'All').map((genre) => (
-                <button
-                  key={genre}
-                  onClick={() => { onSelectGenre(genre); setOpen(false) }}
-                  className={`w-full text-left px-3 py-2 text-sm transition-colors ${
-                    selectedGenre === genre
-                      ? 'bg-indigo-50 dark:bg-indigo-900/30 text-indigo-600 dark:text-indigo-400 font-semibold'
-                      : 'text-slate-700 dark:text-slate-300 hover:bg-slate-50 dark:hover:bg-slate-700'
-                  }`}
-                >
-                  {genre}
-                </button>
-              ))}
-            </div>
           </div>
         </div>
       )}
@@ -101,44 +78,29 @@ function FilterDropdown({ types, genres, selectedType, selectedGenre, onSelectTy
   )
 }
 
-// ─── Full-page skeleton (slider + header + grid) ──────────────────────────────
-
 function PageSkeleton() {
   return (
     <div className="animate-pulse">
-      {/* Slider skeleton */}
-      <div className="w-full mb-8 rounded-2xl overflow-hidden bg-slate-200 dark:bg-slate-800 h-[220px] sm:h-[300px] md:h-[400px]" />
+      <div className="w-full mb-10 border border-zinc-300 dark:border-zinc-800 bg-zinc-200 dark:bg-[#141414] h-[340px] md:h-[420px]" />
 
-      {/* Header skeleton */}
-      <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3 mb-6">
+      <div className="flex flex-col sm:flex-row sm:items-end justify-between gap-3 border-b border-zinc-300 dark:border-zinc-800 pb-4 mb-6">
         <div className="space-y-2">
-          <div className="h-8 w-48 bg-slate-200 dark:bg-slate-800 rounded-lg" />
-          <div className="h-4 w-64 bg-slate-200 dark:bg-slate-800 rounded" />
+          <div className="h-3 w-28 bg-zinc-200 dark:bg-zinc-800" />
+          <div className="h-7 w-56 bg-zinc-200 dark:bg-zinc-800" />
         </div>
-        <div className="h-9 w-44 bg-slate-200 dark:bg-slate-800 rounded-xl shrink-0" />
+        <div className="h-9 w-48 bg-zinc-200 dark:bg-zinc-800" />
       </div>
 
-      {/* Grid skeleton */}
-      <div className="grid grid-cols-2 sm:grid-cols-3 lg:grid-cols-4 xl:grid-cols-5 gap-3 md:gap-4">
-        {Array.from({ length: 10 }, (_, i) => (
-          <div key={i} className="rounded-xl overflow-hidden bg-white dark:bg-slate-900 border border-slate-100 dark:border-slate-800">
-            <div className="relative aspect-3/4 bg-slate-200 dark:bg-slate-800">
-              <div className="absolute inset-x-0 bottom-0 h-1/3 bg-linear-to-t from-slate-300/60 dark:from-slate-700/60 to-transparent" />
-              <div className="absolute top-2 left-2 h-4 w-10 bg-slate-300 dark:bg-slate-700 rounded-md" />
-              <div className="absolute top-2 right-2 h-6 w-6 bg-slate-300 dark:bg-slate-700 rounded-lg" />
-              <div className="absolute bottom-0 left-0 right-0 p-2.5 space-y-1.5">
-                <div className="h-2.5 bg-slate-300 dark:bg-slate-700 rounded w-full" />
-                <div className="h-2 bg-slate-300/70 dark:bg-slate-700/70 rounded w-2/3" />
-              </div>
-            </div>
+      <div className="grid grid-cols-2 sm:grid-cols-3 md:grid-cols-4 lg:grid-cols-5 xl:grid-cols-6 gap-4">
+        {Array.from({ length: 12 }, (_, i) => (
+          <div key={i} className="bg-zinc-200 dark:bg-[#141414] border border-zinc-300 dark:border-zinc-800">
+            <div className="aspect-3/4 bg-zinc-300/70 dark:bg-zinc-900" />
           </div>
         ))}
       </div>
     </div>
   )
 }
-
-// ─── Page ─────────────────────────────────────────────────────────────────────
 
 export default function HomePage() {
   const { user } = useAuth()
@@ -149,7 +111,6 @@ export default function HomePage() {
   const [selectedGenre, setSelectedGenre] = useState('All')
   const [animes, setAnimes] = useState<AnimeItem[]>([])
   const [sliderItems, setSliderItems] = useState<SliderItem[]>([])
-  // initialLoad = true until first data arrives (shows full skeleton)
   const [initialLoad, setInitialLoad] = useState(true)
   const [loading, setLoading] = useState(false)
   const [currentPage, setCurrentPage] = useState(1)
@@ -157,49 +118,67 @@ export default function HomePage() {
   const [likedAnimes, setLikedAnimes] = useState<string[]>([])
   const observerRef = useRef<HTMLDivElement>(null)
 
-  // Fetch user bookmarks
   useEffect(() => {
-    if (!user) { setLikedAnimes([]); return }
-    getDocs(query(collection(db, "bookmarks"), where("userId", "==", user.uid)))
-      .then((snap) => setLikedAnimes(snap.docs.map((d) => d.data().slug)))
+    if (!user) return
+    let cancelled = false
+    getDocs(query(collection(db, 'bookmarks'), where('userId', '==', user.uid)))
+      .then((snap) => {
+        if (!cancelled) setLikedAnimes(snap.docs.map((d) => d.data().slug))
+      })
       .catch(() => {})
+    return () => { cancelled = true }
   }, [user])
 
-  // Fetch genres once
+  const effectiveLikedAnimes = user ? likedAnimes : []
+
   useEffect(() => {
     fetchJson<{ result: Genre[] }>(API.otakudesu.genre)
       .then(({ result }) => {
-        setGenres(result.map((g) => g.name))
-        setGenreMap(Object.fromEntries(result.map((g) => [g.name, g.slug])))
+        if (Array.isArray(result)) {
+          setGenres(result.map((g) => g.name))
+          setGenreMap(Object.fromEntries(result.map((g) => [g.name, g.slug])))
+        }
       })
-      .catch(() => setGenres(["Action", "Adventure", "Comedy", "Drama"]))
+      .catch(() => setGenres(['Action', 'Adventure', 'Comedy', 'Drama']))
   }, [])
 
   const fetchAnimes = useCallback(
     async (page: number, append = false) => {
-      if (page > MAX_PAGES) { setHasMore(false); return }
+      if (page > MAX_PAGES) {
+        setHasMore(false)
+        return
+      }
       setLoading(true)
       try {
-        const url = selectedGenre !== 'All'
-          ? API.otakudesu.byGenre(genreMap[selectedGenre] ?? selectedGenre.toLowerCase(), page)
-          : API.otakudesu.list(selectedType, page)
+        const url =
+          selectedGenre !== 'All'
+            ? API.otakudesu.byGenre(genreMap[selectedGenre] ?? selectedGenre.toLowerCase(), page)
+            : API.otakudesu.list(selectedType, page)
 
         const data = await fetchJson<{ result: AnimeItem[] }>(url)
-        if (data?.result) {
+        if (data?.result && Array.isArray(data.result)) {
           const results = data.result
           if (!append) {
             const picks = results
               .filter((a) => a.poster)
               .slice(0, 6)
-              .map<SliderItem>((a) => ({
-                slug: a.slug,
-                title: a.title,
-                poster: a.poster,
-                badge: a.current_episode ? `Ep ${a.current_episode}` : a.total_episode ? `${a.total_episode} Eps` : undefined,
-                badgeColor: 'bg-indigo-600',
-                subtitle: a.studio ?? a.release_day,
-                type: 'anime',
-              }))
+              .map<SliderItem>((a) => {
+                const epBadge = a.current_episode
+                  ? a.current_episode.toLowerCase().startsWith('ep')
+                    ? a.current_episode
+                    : `Ep ${a.current_episode}`
+                  : a.total_episode
+                    ? `${a.total_episode}`
+                    : undefined
+                return {
+                  slug: a.slug,
+                  title: a.title,
+                  poster: a.poster,
+                  badge: epBadge,
+                  subtitle: a.studio ?? a.release_day,
+                  type: 'anime',
+                }
+              })
             setSliderItems(picks)
           }
           setAnimes((prev) => (append ? [...prev, ...results] : results))
@@ -220,10 +199,9 @@ export default function HomePage() {
     setAnimes([])
     setHasMore(true)
     setInitialLoad(true)
-    fetchAnimes(1, false)
+    void fetchAnimes(1, false)
   }, [selectedType, selectedGenre, fetchAnimes])
 
-  // Infinite scroll
   useEffect(() => {
     const el = observerRef.current
     if (!el) return
@@ -232,7 +210,7 @@ export default function HomePage() {
         if (entry.isIntersecting && hasMore && !loading && animes.length > 0) {
           const next = currentPage + 1
           setCurrentPage(next)
-          fetchAnimes(next, true)
+          void fetchAnimes(next, true)
         }
       },
       { threshold: 0.1 }
@@ -243,11 +221,11 @@ export default function HomePage() {
 
   const handleLike = async (slug: string) => {
     if (!user) {
-      Swal.fire({ icon: "error", title: "Login required", text: "Sign in to save favorites." })
+      Swal.fire({ icon: 'error', title: 'Login required', text: 'Masuk akun untuk menyimpan favorit.' })
       return
     }
-    const isLiked = likedAnimes.includes(slug)
-    const ref = doc(db, "bookmarks", `${user.uid}_${slug}`)
+    const isLiked = effectiveLikedAnimes.includes(slug)
+    const ref = doc(db, 'bookmarks', `${user.uid}_${slug}`)
     try {
       if (isLiked) {
         await deleteDoc(ref)
@@ -258,8 +236,8 @@ export default function HomePage() {
         await setDoc(ref, {
           userId: user.uid,
           slug,
-          title: anime?.title ?? "",
-          poster: anime?.poster ?? "",
+          title: anime?.title ?? '',
+          poster: anime?.poster ?? '',
           type: selectedType,
           createdAt: new Date().toISOString(),
         })
@@ -269,54 +247,103 @@ export default function HomePage() {
     }
   }
 
-  const title = selectedGenre !== 'All'
-    ? selectedGenre
-    : selectedType === 'ongoing' ? 'Ongoing Anime' : 'Completed Anime'
+  const title =
+    selectedGenre !== 'All'
+      ? `Genre: ${selectedGenre}`
+      : selectedType === 'ongoing'
+        ? 'Sedang Tayang (Ongoing)'
+        : 'Anime Tamat (Complete)'
 
-  // Show full skeleton on initial load
+  const rowAnimes = selectedGenre === 'All' ? animes.slice(0, 12) : []
+
   if (initialLoad) return <PageSkeleton />
 
   return (
     <>
-      {/* Hero slider — only when not filtering by genre */}
       {selectedGenre === 'All' && sliderItems.length > 0 && (
         <HeroSlider items={sliderItems} />
       )}
 
-      {/* Header + filter */}
-      <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3 mb-6">
+      {/* Horizontal Netflix Row */}
+      {rowAnimes.length > 0 && (
+        <MediaRow
+          title={selectedType === 'ongoing' ? 'Sorotan Minggu Ini' : 'Rekomendasi Tamat'}
+          subtitle="Pilihan terbaik dari Otakudesu"
+        >
+          <ContentGrid
+            animes={rowAnimes}
+            onLike={handleLike}
+            likedAnimes={effectiveLikedAnimes}
+            type={selectedType}
+            layout="row"
+          />
+        </MediaRow>
+      )}
+
+      {/* Filter Bar + Catalog Title */}
+      <div className="flex flex-col sm:flex-row sm:items-end justify-between gap-4 border-b border-zinc-300 dark:border-zinc-800 pb-4 mb-6">
         <div>
-          <h1 className="text-2xl md:text-3xl font-bold text-slate-900 dark:text-slate-100">{title}</h1>
-          <p className="text-sm text-slate-500 dark:text-slate-400 mt-1">Browse and discover your favorite anime</p>
+          <span className="text-[10px] font-bold uppercase tracking-[0.2em] text-red-600 block mb-1">
+            Otakudesu Index
+          </span>
+          <h1 className="text-xl md:text-2xl font-black uppercase tracking-tight text-zinc-950 dark:text-white leading-none">
+            {title}
+          </h1>
+          <p className="text-xs text-zinc-500 dark:text-zinc-400 mt-1.5">
+            Jelajahi katalog anime subtitle Indonesia dari Otakudesu
+          </p>
         </div>
-        <FilterDropdown
-          types={TYPE_OPTIONS}
-          genres={['All', ...genres]}
-          selectedType={selectedType}
-          selectedGenre={selectedGenre}
-          onSelectType={(t) => setSelectedType(t as 'ongoing' | 'complete')}
-          onSelectGenre={setSelectedGenre}
-        />
+
+        <div className="flex flex-nowrap items-center gap-2 w-full sm:w-auto">
+          <div className="inline-flex shrink-0 border border-zinc-300 dark:border-zinc-800 divide-x divide-zinc-300 dark:divide-zinc-800 bg-white dark:bg-[#141414]">
+            {TYPE_OPTIONS.map((t) => {
+              const active = selectedGenre === 'All' && selectedType === t.id
+              return (
+                <button
+                  key={t.id}
+                  onClick={() => {
+                    setSelectedType(t.id)
+                    setSelectedGenre('All')
+                  }}
+                  className={`px-3 sm:px-4 py-2 text-[11px] font-bold uppercase tracking-[0.1em] sm:tracking-[0.14em] whitespace-nowrap transition-colors cursor-pointer ${
+                    active
+                      ? 'bg-red-600 text-white'
+                      : 'text-zinc-600 dark:text-zinc-400 hover:bg-zinc-100 dark:hover:bg-zinc-900 hover:text-zinc-950 dark:hover:text-white'
+                  }`}
+                >
+                  {t.label}
+                </button>
+              )
+            })}
+          </div>
+
+          <GenreDropdown
+            genres={genres}
+            selectedGenre={selectedGenre}
+            onSelectGenre={setSelectedGenre}
+          />
+        </div>
       </div>
 
       <ContentGrid
         animes={animes}
         onLike={handleLike}
-        likedAnimes={likedAnimes}
+        likedAnimes={effectiveLikedAnimes}
         type={selectedType}
         loading={loading && animes.length === 0}
         hasMore={false}
       />
 
-      {/* Infinite scroll sentinel */}
       <div ref={observerRef} className="flex justify-center py-10">
         {loading && animes.length > 0 && (
-          <Loader2 className="w-5 h-5 text-indigo-600 animate-spin" />
+          <Loader2 className="w-5 h-5 text-red-600 animate-spin" />
         )}
       </div>
 
       {!loading && animes.length === 0 && (
-        <div className="text-center py-20 text-slate-500">No anime found</div>
+        <div className="border border-zinc-300 dark:border-zinc-800 bg-white dark:bg-[#141414] text-center py-20 text-zinc-500 text-xs uppercase tracking-[0.14em]">
+          Anime tidak ditemukan
+        </div>
       )}
     </>
   )

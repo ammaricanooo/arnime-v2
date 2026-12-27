@@ -13,7 +13,7 @@ export async function generateMetadata({ params }: Props): Promise<Metadata> {
 
   try {
     const res = await fetch(
-      `https://api.ammaricano.my.id/api/otakudesu/episode/${encodeURIComponent(episode)}`,
+      `https://api.ammaricano.id/api/otakudesu/episode/${encodeURIComponent(episode)}`,
       { next: { revalidate: 3600 } } // Cache 1 jam lebih baik untuk SEO & Performance
     );
     const json = await res.json();
@@ -21,14 +21,14 @@ export async function generateMetadata({ params }: Props): Promise<Metadata> {
 
     if (!ep) {
       return {
-        title: "Episode Not Found - Arnime",
+        title: "Episode Not Found - NexNime",
       };
     }
 
-    const title = `Nonton ${ep.title} Sub Indo - Arnime`;
+    const title = `Nonton ${ep.title} Sub Indo - NexNime`;
     return {
       title,
-      description: `Nonton streaming anime ${ep.title} subtitle Indonesia kualitas HD gratis di Arnime.`,
+      description: `Nonton streaming anime ${ep.title} subtitle Indonesia kualitas HD gratis di NexNime.`,
       openGraph: {
         title,
         type: "video.episode",
@@ -36,7 +36,7 @@ export async function generateMetadata({ params }: Props): Promise<Metadata> {
       },
     };
   } catch {
-    return { title: "Nonton Anime - Arnime" };
+    return { title: "Nonton Anime - NexNime" };
   }
 }
 

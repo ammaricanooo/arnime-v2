@@ -1,5 +1,5 @@
-latest api: https://api.ammaricano.my.id/api/komiku/latest?page=1
-hot api: https://api.ammaricano.my.id/api/komiku/hot?page=1
+latest api: https://api.ammaricano.id/api/komiku/latest?page=1
+hot api: https://api.ammaricano.id/api/komiku/hot?page=1
 
 response: {
   "success": true,

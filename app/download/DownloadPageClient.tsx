@@ -2,233 +2,285 @@
 
 import { useState } from 'react'
 import {
-  Smartphone, Download, Star, Shield, Zap,
-  Wifi, Bell, ChevronDown, ExternalLink,
-  CheckCircle, Play, BookOpen, Tv2, Users,
+  Download, Zap, ExternalLink, Link as LinkIcon,
+  Loader2, Music, Video, AlertCircle, Image as ImageIcon,
 } from 'lucide-react'
+import PageHeader from '@/components/ui/PageHeader'
+import { API } from '@/lib/constants'
 
-// ─── Config — update APK_URL when you have a real APK ────────────────────────
-const APK_URL = '/arnime.apk'          // put your APK in /public/arnime.apk
-const APP_VERSION = '1.0.0'
-const APP_SIZE = '~5 MB'
-const MIN_ANDROID = 'Android 7.0+'
-
-// ─── Feature list ─────────────────────────────────────────────────────────────
-const FEATURES = [
-  { icon: Play, label: 'Nonton Anime Sub Indo', desc: 'Ribuan judul anime dengan subtitle Indonesia' },
-  { icon: BookOpen, label: 'Baca Komik', desc: 'Koleksi komik lengkap dengan reader nyaman' },
-  { icon: Tv2, label: 'Live TV Indonesia', desc: 'Streaming TV nasional secara langsung' },
-  { icon: Users, label: 'Watch Party', desc: 'Nonton bareng teman dengan chat realtime' },
-  { icon: Star, label: 'Favorit & History', desc: 'Simpan anime favorit dan riwayat tontonan' },
-  { icon: Bell, label: 'Jadwal Rilis', desc: 'Pantau jadwal episode terbaru setiap hari' },
+const PLATFORM_MATCHERS: Array<{ hosts: string[]; endpoint: (url: string) => string }> = [
+  { hosts: ['tiktok.com'], endpoint: API.download.tiktok },
+  { hosts: ['douyin.com'], endpoint: API.download.douyin },
+  { hosts: ['youtube.com', 'youtu.be'], endpoint: API.download.youtube },
+  { hosts: ['instagram.com'], endpoint: API.download.instagram },
+  { hosts: ['twitter.com', 'x.com'], endpoint: API.download.twitter },
+  { hosts: ['facebook.com', 'fb.watch'], endpoint: API.download.facebook },
+  { hosts: ['spotify.com'], endpoint: API.download.spotify },
+  { hosts: ['pinterest.com', 'pin.it'], endpoint: API.download.pinterest },
+  { hosts: ['threads.net', 'threads.com'], endpoint: API.download.threads },
+  { hosts: ['bilibili.tv', 'bilibili.com', 'bstation'], endpoint: API.download.bstation },
+  { hosts: ['soundcloud.com'], endpoint: API.download.soundcloud },
 ]
 
-// ─── FAQ ──────────────────────────────────────────────────────────────────────
-const FAQS = [
-  {
-    q: 'Apakah aplikasi ini aman?',
-    a: 'Ya. Arnime adalah aplikasi WebView yang membuka website resmi arnime.ammaricano.my.id. Tidak ada data berbahaya yang dikumpulkan.',
-  },
-  {
-    q: 'Kenapa perlu izin "Install dari sumber tidak dikenal"?',
-    a: 'Karena APK ini tidak didistribusikan melalui Google Play Store. Ini normal untuk aplikasi indie. Kamu bisa menonaktifkan izin tersebut setelah instalasi.',
-  },
-  {
-    q: 'Apakah bisa digunakan tanpa internet?',
-    a: 'Tidak. Arnime membutuhkan koneksi internet untuk streaming anime dan memuat konten.',
-  },
-  {
-    q: 'Apakah tersedia untuk iOS?',
-    a: 'Belum tersedia untuk iOS. Kamu bisa menggunakan browser Safari di iPhone untuk mengakses arnime.ammaricano.my.id.',
-  },
-  {
-    q: 'Bagaimana cara update aplikasi?',
-    a: 'Download ulang APK terbaru dari halaman ini dan install di atas versi lama.',
-  },
-]
+function resolveDownloadEndpoint(targetUrl: string): string {
+  const lower = targetUrl.toLowerCase()
+  const matched = PLATFORM_MATCHERS.find((p) => p.hosts.some((h) => lower.includes(h)))
+  return matched ? matched.endpoint(targetUrl) : API.download.aio(targetUrl)
+}
 
-function FaqItem({ q, a }: { q: string; a: string }) {
-  const [open, setOpen] = useState(false)
-  return (
-    <div className="border border-slate-200 dark:border-slate-800 rounded-xl overflow-hidden">
-      <button
-        onClick={() => setOpen((v) => !v)}
-        className="w-full flex items-center justify-between px-5 py-4 text-left hover:bg-slate-50 dark:hover:bg-slate-800/50 transition-colors"
-      >
-        <span className="text-sm font-semibold text-slate-900 dark:text-slate-100 pr-4">{q}</span>
-        <ChevronDown className={`w-4 h-4 text-slate-400 shrink-0 transition-transform ${open ? 'rotate-180' : ''}`} />
-      </button>
-      {open && (
-        <div className="px-5 pb-4 text-sm text-slate-500 dark:text-slate-400 leading-relaxed border-t border-slate-100 dark:border-slate-800 pt-3">
-          {a}
-        </div>
-      )}
-    </div>
-  )
+interface MediaResult {
+  title?: string
+  cover?: string
+  author?: {
+    nickname?: string
+    unique_id?: string
+    avatar?: string
+  }
+  duration?: number | string
+  videoUrl?: string
+  hdVideoUrl?: string
+  musicUrl?: string
+  images?: string[]
+  downloads?: Array<{ label: string; url: string }>
 }
 
 export default function DownloadPageClient() {
-  const [copied, setCopied] = useState(false)
+  const [mediaUrl, setMediaUrl] = useState('')
+  const [mediaLoading, setMediaLoading] = useState(false)
+  const [mediaResult, setMediaResult] = useState<MediaResult | null>(null)
+  const [mediaError, setMediaError] = useState<string | null>(null)
 
-  const copyLink = () => {
-    navigator.clipboard.writeText('https://arnime.ammaricano.my.id/download')
-    setCopied(true)
-    setTimeout(() => setCopied(false), 2000)
+  const handlePaste = async () => {
+    try {
+      const text = await navigator.clipboard.readText()
+      if (text) setMediaUrl(text.trim())
+    } catch {
+      // Clipboard denied
+    }
+  }
+
+  const handleFetchMedia = async (e: React.FormEvent) => {
+    e.preventDefault()
+    const targetUrl = mediaUrl.trim()
+    if (!targetUrl) return
+
+    setMediaLoading(true)
+    setMediaError(null)
+    setMediaResult(null)
+
+    try {
+      const endpoint = resolveDownloadEndpoint(targetUrl)
+      let res = await fetch(endpoint)
+      let data = await res.json()
+
+      const lower = targetUrl.toLowerCase()
+      if ((!data?.success || !data?.result) && (lower.includes('youtube.com') || lower.includes('youtu.be'))) {
+        res = await fetch(API.download.ytmp4(targetUrl))
+        data = await res.json()
+      }
+
+      if (data?.success && data?.result) {
+        const r = data.result
+        const parsed: MediaResult = {
+          title: r.title || r.desc || r.caption || 'Media Download',
+          cover: r.cover || r.thumbnail || r.origin_cover || r.image,
+          author: typeof r.author === 'object' ? r.author : r.author ? { nickname: String(r.author) } : undefined,
+          duration: r.duration,
+          videoUrl: r.hdplay || r.play || r.video || r.dlink || r.url,
+          hdVideoUrl: r.hdplay || r.play,
+          musicUrl: r.music || r.audio,
+          images: Array.isArray(r.images) ? r.images : undefined,
+        }
+
+        if (Array.isArray(r.medias)) {
+          parsed.downloads = r.medias
+            .filter((m: { url?: string }) => Boolean(m.url))
+            .map((m: { quality?: string; url: string; formattedSize?: string; extension?: string }) => ({
+              label: [m.quality, m.extension?.toUpperCase(), m.formattedSize].filter(Boolean).join(' · ') || 'Download',
+              url: m.url,
+            }))
+        } else if (Array.isArray(r.urls)) {
+          parsed.downloads = r.urls.map((u: string | { url: string; label?: string }, idx: number) =>
+            typeof u === 'string'
+              ? { label: `Server ${idx + 1}`, url: u }
+              : { label: u.label || `Server ${idx + 1}`, url: u.url }
+          )
+        }
+
+        setMediaResult(parsed)
+      } else {
+        setMediaError(
+          data?.result?.error ||
+            'Gagal memproses URL media. Pastikan tautan valid, bersifat publik, dan coba lagi.'
+        )
+      }
+    } catch {
+      setMediaError('Terjadi kesalahan koneksi saat memproses unduhan.')
+    } finally {
+      setMediaLoading(false)
+    }
   }
 
   return (
-    <div className="max-w-4xl mx-auto pb-16">
+    <div className="max-w-4xl mx-auto pb-12 space-y-8">
+      <PageHeader
+        title="Media Downloader"
+        description="Unduh video tanpa watermark dan audio jernih dari berbagai platform sosial"
+        action={
+          <span className="inline-flex items-center gap-1.5 px-3 py-1 bg-red-600 text-white text-[10px] font-bold uppercase tracking-[0.18em]">
+            <Zap className="w-3.5 h-3.5" />
+            Free Tool
+          </span>
+        }
+      />
 
-      {/* ── Hero ── */}
-      <div className="text-center py-12 px-4">
-        <div className="inline-flex items-center gap-2 px-3 py-1.5 bg-indigo-100 dark:bg-indigo-900/30 text-indigo-600 dark:text-indigo-400 rounded-full text-xs font-bold uppercase tracking-wider mb-6">
-          <Smartphone className="w-3.5 h-3.5" />
-          Android App
-        </div>
-
-        <div className="flex items-center justify-center mb-6">
-          <div className="w-20 h-20 rounded-2xl overflow-hidden shadow-xl border-2 border-slate-100 dark:border-slate-800">
-            <img src="/arnime.svg" alt="Arnime" className="w-full h-full object-contain p-2 bg-white dark:bg-slate-900" />
-          </div>
-        </div>
-
-        <h1 className="text-3xl md:text-4xl font-bold text-slate-900 dark:text-white mb-3">
-          Arnime untuk Android
-        </h1>
-        <p className="text-slate-500 dark:text-slate-400 text-base max-w-md mx-auto mb-8">
-          Nonton anime sub indo, baca komik, dan live TV Indonesia langsung dari smartphone kamu.
-        </p>
-
-        {/* Download button */}
-        <a
-          href={APK_URL}
-          download="arnime.apk"
-          className="inline-flex items-center gap-3 px-8 py-4 bg-indigo-600 hover:bg-indigo-700 text-white rounded-2xl font-bold text-base transition-all shadow-lg shadow-indigo-200 dark:shadow-none hover:scale-105 active:scale-95"
-        >
-          <Download className="w-5 h-5" />
-          Download APK
-        </a>
-
-        {/* Meta info */}
-        <div className="flex items-center justify-center gap-6 mt-5 text-xs text-slate-400">
-          <span>v{APP_VERSION}</span>
-          <span className="w-1 h-1 rounded-full bg-slate-300 dark:bg-slate-700" />
-          <span>{APP_SIZE}</span>
-          <span className="w-1 h-1 rounded-full bg-slate-300 dark:bg-slate-700" />
-          <span>{MIN_ANDROID}</span>
-        </div>
-      </div>
-
-      {/* ── Install guide ── */}
-      <div className="mx-4 mb-10 bg-amber-50 dark:bg-amber-900/20 border border-amber-200 dark:border-amber-800 rounded-2xl p-5">
-        <h2 className="text-sm font-bold text-amber-800 dark:text-amber-300 mb-3 flex items-center gap-2">
-          <Shield className="w-4 h-4" />
-          Cara Install APK
-        </h2>
-        <ol className="space-y-2 text-sm text-amber-700 dark:text-amber-400">
-          <li className="flex gap-2">
-            <span className="font-bold shrink-0">1.</span>
-            <span>Download file APK di atas</span>
-          </li>
-          <li className="flex gap-2">
-            <span className="font-bold shrink-0">2.</span>
-            <span>Buka <strong>Pengaturan → Keamanan</strong> (atau <strong>Privasi</strong>) di HP kamu</span>
-          </li>
-          <li className="flex gap-2">
-            <span className="font-bold shrink-0">3.</span>
-            <span>Aktifkan <strong>"Instal aplikasi dari sumber tidak dikenal"</strong> atau <strong>"Izinkan dari sumber ini"</strong></span>
-          </li>
-          <li className="flex gap-2">
-            <span className="font-bold shrink-0">4.</span>
-            <span>Buka file APK yang sudah didownload dan tap <strong>Install</strong></span>
-          </li>
-          <li className="flex gap-2">
-            <span className="font-bold shrink-0">5.</span>
-            <span>Setelah install, kamu bisa menonaktifkan kembali izin tersebut</span>
-          </li>
-        </ol>
-      </div>
-
-      {/* ── Features ── */}
-      <div className="mx-4 mb-10">
-        <h2 className="text-xl font-bold text-slate-900 dark:text-white mb-5">Fitur Lengkap</h2>
-        <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
-          {FEATURES.map(({ icon: Icon, label, desc }) => (
-            <div
-              key={label}
-              className="flex items-start gap-3 p-4 bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 rounded-xl"
+      {/* Form Input */}
+      <div className="bg-white dark:bg-[#141414] p-4 sm:p-6 border border-zinc-300 dark:border-zinc-800">
+        <form onSubmit={handleFetchMedia} className="space-y-4">
+          <div className="relative flex items-center">
+            <LinkIcon className="absolute left-4 w-4 h-4 text-zinc-400" />
+            <input
+              type="url"
+              required
+              placeholder="Tempel tautan video di sini (TikTok, Instagram, Twitter/X, YouTube)..."
+              value={mediaUrl}
+              onChange={(e) => setMediaUrl(e.target.value)}
+              className="w-full pl-11 pr-24 py-3.5 bg-zinc-50 dark:bg-zinc-900 border border-zinc-300 dark:border-zinc-700 text-sm text-zinc-900 dark:text-white placeholder-zinc-400 focus:outline-none focus:border-red-600 transition-colors"
+            />
+            <button
+              type="button"
+              onClick={handlePaste}
+              className="absolute right-2.5 px-3 py-1.5 text-[11px] font-bold uppercase tracking-[0.1em] bg-white dark:bg-zinc-800 border border-zinc-300 dark:border-zinc-600 text-zinc-800 dark:text-zinc-200 hover:border-red-600 transition-colors cursor-pointer"
             >
-              <div className="w-9 h-9 bg-indigo-100 dark:bg-indigo-900/30 rounded-xl flex items-center justify-center shrink-0">
-                <Icon className="w-4 h-4 text-indigo-600 dark:text-indigo-400" />
-              </div>
-              <div>
-                <p className="text-sm font-semibold text-slate-900 dark:text-slate-100">{label}</p>
-                <p className="text-xs text-slate-500 dark:text-slate-400 mt-0.5">{desc}</p>
-              </div>
-            </div>
-          ))}
-        </div>
-      </div>
-
-      {/* ── Why APK ── */}
-      <div className="mx-4 mb-10 grid grid-cols-1 sm:grid-cols-3 gap-4">
-        {[
-          { icon: Zap, title: 'Ringan & Cepat', desc: 'Ukuran kecil, performa optimal' },
-          { icon: Shield, title: 'Aman', desc: 'Tidak ada iklan berbahaya atau malware' },
-          { icon: Wifi, title: 'Selalu Update', desc: 'Konten selalu terbaru tanpa update app' },
-        ].map(({ icon: Icon, title, desc }) => (
-          <div key={title} className="text-center p-5 bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 rounded-2xl">
-            <div className="w-10 h-10 bg-indigo-100 dark:bg-indigo-900/30 rounded-xl flex items-center justify-center mx-auto mb-3">
-              <Icon className="w-5 h-5 text-indigo-600 dark:text-indigo-400" />
-            </div>
-            <p className="text-sm font-bold text-slate-900 dark:text-slate-100">{title}</p>
-            <p className="text-xs text-slate-500 dark:text-slate-400 mt-1">{desc}</p>
+              Tempel
+            </button>
           </div>
-        ))}
+
+          <button
+            type="submit"
+            disabled={mediaLoading || !mediaUrl.trim()}
+            className="w-full flex items-center justify-center gap-2 py-3.5 bg-red-600 hover:bg-red-700 text-white font-bold text-xs uppercase tracking-[0.16em] transition-colors disabled:opacity-50 cursor-pointer"
+          >
+            {mediaLoading ? (
+              <>
+                <Loader2 className="w-4 h-4 animate-spin" />
+                <span>Memproses tautan...</span>
+              </>
+            ) : (
+              <>
+                <Download className="w-4 h-4" />
+                <span>Unduh Sekarang</span>
+              </>
+            )}
+          </button>
+        </form>
+
+        {mediaError && (
+          <div className="mt-4 p-4 bg-red-50 dark:bg-red-950/20 border border-red-300 dark:border-red-900/40 flex items-start gap-3">
+            <AlertCircle className="w-5 h-5 text-red-600 shrink-0 mt-0.5" />
+            <p className="text-xs text-red-600 dark:text-red-400 font-medium">{mediaError}</p>
+          </div>
+        )}
       </div>
 
-      {/* ── Alternatively: open in browser ── */}
-      <div className="mx-4 mb-10 p-5 bg-slate-50 dark:bg-slate-800/40 rounded-2xl flex flex-col sm:flex-row items-center gap-4">
-        <div className="flex-1 text-center sm:text-left">
-          <p className="text-sm font-bold text-slate-900 dark:text-slate-100 mb-1">Tidak mau install APK?</p>
-          <p className="text-xs text-slate-500 dark:text-slate-400">
-            Akses Arnime langsung dari browser smartphone kamu — pengalaman yang sama tanpa install.
-          </p>
+      {/* Result Card */}
+      {mediaResult && (
+        <div className="bg-white dark:bg-[#141414] p-6 border border-zinc-300 dark:border-zinc-800 space-y-6">
+          <div className="flex flex-col sm:flex-row gap-5 items-start">
+            {mediaResult.cover && (
+              <div className="w-full sm:w-44 aspect-video sm:aspect-square overflow-hidden bg-zinc-100 dark:bg-zinc-900 shrink-0 border border-zinc-300 dark:border-zinc-700">
+                <img src={mediaResult.cover} alt="" className="w-full h-full object-cover" />
+              </div>
+            )}
+            <div className="flex-1 min-w-0 space-y-2">
+              <div className="inline-block px-2.5 py-1 bg-emerald-600 text-white text-[10px] font-bold uppercase tracking-[0.14em]">
+                Siap Diunduh
+              </div>
+              <h3 className="text-base font-bold text-zinc-950 dark:text-white line-clamp-3">
+                {mediaResult.title}
+              </h3>
+              {mediaResult.author?.nickname && (
+                <p className="text-xs text-zinc-500 dark:text-zinc-400">
+                  Author: <span className="font-semibold text-zinc-900 dark:text-zinc-200">@{mediaResult.author.nickname}</span>
+                </p>
+              )}
+            </div>
+          </div>
+
+          <div className="grid grid-cols-1 sm:grid-cols-2 gap-3 pt-4 border-t border-zinc-200 dark:border-zinc-800">
+            {mediaResult.hdVideoUrl && (
+              <a
+                href={mediaResult.hdVideoUrl}
+                target="_blank"
+                rel="noopener noreferrer"
+                className="flex items-center justify-center gap-2 py-3 px-4 bg-red-600 hover:bg-red-700 text-white text-xs font-bold uppercase tracking-[0.12em] transition-colors"
+              >
+                <Video className="w-4 h-4" />
+                <span>Download Video (No WM)</span>
+              </a>
+            )}
+            {mediaResult.videoUrl && mediaResult.videoUrl !== mediaResult.hdVideoUrl && (
+              <a
+                href={mediaResult.videoUrl}
+                target="_blank"
+                rel="noopener noreferrer"
+                className="flex items-center justify-center gap-2 py-3 px-4 bg-zinc-50 dark:bg-zinc-900 border border-zinc-300 dark:border-zinc-700 hover:border-red-600 text-zinc-900 dark:text-zinc-200 text-xs font-bold uppercase tracking-[0.12em] transition-colors"
+              >
+                <Download className="w-4 h-4" />
+                <span>Download Video SD</span>
+              </a>
+            )}
+            {mediaResult.musicUrl && (
+              <a
+                href={mediaResult.musicUrl}
+                target="_blank"
+                rel="noopener noreferrer"
+                className="flex items-center justify-center gap-2 py-3 px-4 bg-amber-600 hover:bg-amber-700 text-white text-xs font-bold uppercase tracking-[0.12em] transition-colors"
+              >
+                <Music className="w-4 h-4" />
+                <span>Download Audio / MP3</span>
+              </a>
+            )}
+            {mediaResult.downloads?.map((dl, idx) => (
+              <a
+                key={idx}
+                href={dl.url}
+                target="_blank"
+                rel="noopener noreferrer"
+                className="flex items-center justify-center gap-2 py-3 px-4 bg-zinc-50 dark:bg-zinc-900 border border-zinc-300 dark:border-zinc-700 hover:border-red-600 hover:text-red-600 text-zinc-900 dark:text-zinc-200 text-xs font-bold uppercase tracking-[0.1em] transition-colors"
+              >
+                <ExternalLink className="w-4 h-4" />
+                <span>{dl.label}</span>
+              </a>
+            ))}
+            {mediaResult.images?.map((imgUrl, idx) => (
+              <a
+                key={`img-${idx}`}
+                href={imgUrl}
+                target="_blank"
+                rel="noopener noreferrer"
+                className="flex items-center justify-center gap-2 py-3 px-4 bg-zinc-50 dark:bg-zinc-900 border border-zinc-300 dark:border-zinc-700 hover:border-red-600 hover:text-red-600 text-zinc-900 dark:text-zinc-200 text-xs font-bold uppercase tracking-[0.1em] transition-colors"
+              >
+                <ImageIcon className="w-4 h-4" />
+                <span>Gambar {idx + 1}</span>
+              </a>
+            ))}
+          </div>
         </div>
-        <a
-          href="https://arnime.ammaricano.my.id"
-          target="_blank"
-          rel="noopener noreferrer"
-          className="flex items-center gap-2 px-5 py-2.5 bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-700 rounded-xl text-sm font-semibold text-slate-700 dark:text-slate-300 hover:border-indigo-400 hover:text-indigo-600 transition-all shrink-0"
-        >
-          <ExternalLink className="w-4 h-4" />
-          Buka di Browser
-        </a>
-      </div>
+      )}
 
-      {/* ── FAQ ── */}
-      <div className="mx-4 mb-10">
-        <h2 className="text-xl font-bold text-slate-900 dark:text-white mb-5">FAQ</h2>
-        <div className="space-y-2">
-          {FAQS.map((faq) => (
-            <FaqItem key={faq.q} {...faq} />
+      {/* Supported Platforms */}
+      <div className="pt-4 text-center">
+        <p className="text-[10px] font-bold text-zinc-400 uppercase tracking-[0.2em] mb-4">
+          Mendukung Berbagai Platform
+        </p>
+        <div className="flex flex-wrap items-center justify-center gap-2 text-[11px] font-bold uppercase tracking-[0.1em] text-zinc-700 dark:text-zinc-300">
+          {['TikTok', 'Instagram', 'Twitter / X', 'YouTube', 'Facebook', 'Pinterest', 'BStation', 'Spotify'].map((p) => (
+            <span key={p} className="px-3 py-1.5 bg-white dark:bg-[#141414] border border-zinc-300 dark:border-zinc-800">
+              {p}
+            </span>
           ))}
         </div>
-      </div>
-
-      {/* ── Bottom CTA ── */}
-      <div className="mx-4 text-center p-8 bg-indigo-600 rounded-2xl">
-        <CheckCircle className="w-10 h-10 text-indigo-200 mx-auto mb-3" />
-        <h2 className="text-xl font-bold text-white mb-2">Siap Nonton?</h2>
-        <p className="text-indigo-200 text-sm mb-5">Download sekarang dan nikmati ribuan anime gratis</p>
-        <a
-          href={APK_URL}
-          download="arnime.apk"
-          className="inline-flex items-center gap-2 px-7 py-3 bg-white hover:bg-slate-100 text-indigo-600 rounded-xl font-bold text-sm transition-all"
-        >
-          <Download className="w-4 h-4" />
-          Download APK v{APP_VERSION}
-        </a>
       </div>
     </div>
   )
