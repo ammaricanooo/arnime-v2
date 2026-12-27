@@ -21,6 +21,8 @@ export const API = {
     nonce: `${API_BASE}/otakudesu/nonce`,
     iframe: (content: string, nonce: string) =>
       `${API_BASE}/otakudesu/getiframe?content=${encodeURIComponent(content)}&nonce=${encodeURIComponent(nonce)}`,
+    iframeFast: (content: string) =>
+      `${API_BASE}/otakudesu/iframe?content=${encodeURIComponent(content)}`,
   },
   komiku: {
     hot: (page = 1) => `${API_BASE}/komiku/hot?page=${page}`,

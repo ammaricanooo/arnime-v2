@@ -1,111 +1,128 @@
-import type { Metadata } from "next"
-import AnimeClientPage from "./AnimeClientPage"
-import { parseAnimeGenres, formatAnimeStudio } from "@/lib/types"
+import type { Metadata } from 'next'
+import AnimeClientPage from './AnimeClientPage'
+import { parseAnimeGenres, formatAnimeStudio } from '@/lib/types'
+import {
+  SITE_NAME,
+  SITE_URL,
+  buildBreadcrumbJsonLd,
+  cleanMetaText,
+  fetchAnimeDetailCached,
+  slugToTitle,
+} from '@/lib/seo'
 
 interface Props {
-  params: Promise<{
-    slug: string
-  }>
+  params: Promise<{ slug: string }>
 }
 
-export async function generateMetadata(
-  { params }: Props
-): Promise<Metadata> {
+export async function generateMetadata({ params }: Props): Promise<Metadata> {
   const { slug } = await params
+  const canonicalUrl = `${SITE_URL}/anime/${encodeURIComponent(slug)}`
+  const anime = await fetchAnimeDetailCached(slug)
 
-  try {
-    const res = await fetch(
-      `https://api.ammaricano.id/api/otakudesu/detail/${encodeURIComponent(slug)}`,
-      { cache: "no-store" }
-    )
-
-    const json = await res.json()
-    const anime = json?.result
-
-    if (!anime) {
-      return {
-        title: "Anime not found - NexNime",
-        description: "Anime tidak ditemukan di NexNime",
-      }
-    }
-
-    const title = `${anime.title} Sub Indo - NexNime`
-    const description =
-      anime.synopsis?.replace(/\s+/g, " ").slice(0, 160) ||
-      `Nonton anime ${anime.title} sub indo terbaru di NexNime`
-
+  if (!anime) {
+    const fallbackTitle = `${slugToTitle(slug)} Sub Indo`
     return {
-      title,
+      title: fallbackTitle,
+      description: `Nonton anime ${slugToTitle(slug)} subtitle Indonesia gratis di NexNime.`,
+      alternates: { canonical: canonicalUrl },
+    }
+  }
+
+  const displayTitle = anime.title || slugToTitle(slug)
+  const title = `${displayTitle} Sub Indo`
+  const description = cleanMetaText(
+    anime.synopsis,
+    `Nonton anime ${displayTitle} subtitle Indonesia (${anime.status || 'Streaming'}) kualitas HD gratis di ${SITE_NAME}.`
+  )
+  const genreNames = parseAnimeGenres(anime.genre).map((g) => g.name)
+  const studioName = formatAnimeStudio(anime.studio)
+
+  return {
+    title,
+    description,
+    keywords: [
+      displayTitle,
+      `${displayTitle} sub indo`,
+      `nonton ${displayTitle}`,
+      ...(anime.japanese ? [anime.japanese] : []),
+      ...(studioName !== '—' ? [studioName] : []),
+      ...genreNames.slice(0, 6),
+      'otakudesu',
+      'nexnime',
+    ],
+    alternates: { canonical: canonicalUrl },
+    openGraph: {
+      title: `${title} | ${SITE_NAME}`,
       description,
-      openGraph: {
-        title,
-        description,
-        type: "video.tv_show",
-        siteName: "NexNime",
-        images: [
-          {
-            url: anime.poster,
-            width: 1200,
-            height: 630,
-            alt: anime.title,
-          },
-        ],
-      },
-      twitter: {
-        card: "summary_large_image",
-        title,
-        description,
-        images: [anime.poster],
-      },
-    }
-  } catch {
-    return {
-      title: "NexNime - Anime Detail",
-      description: "Detail anime terbaru di NexNime",
-    }
+      url: canonicalUrl,
+      type: 'video.tv_show',
+      siteName: SITE_NAME,
+      images: anime.poster ? [{ url: anime.poster, alt: displayTitle }] : undefined,
+    },
+    twitter: {
+      card: 'summary_large_image',
+      title: `${title} | ${SITE_NAME}`,
+      description,
+      images: anime.poster ? [anime.poster] : undefined,
+    },
   }
 }
 
 export default async function Page({ params }: Props) {
   const { slug } = await params
+  const anime = await fetchAnimeDetailCached(slug)
+  const animeUrl = `${SITE_URL}/anime/${encodeURIComponent(slug)}`
 
-  // Fetch for structured data
-  let structuredData: object | null = null
-  try {
-    const res = await fetch(
-      `https://api.ammaricano.id/api/otakudesu/detail/${encodeURIComponent(slug)}`,
-      { cache: 'no-store' }
-    )
-    const json = await res.json()
-    const anime = json?.result
-    if (anime) {
-      structuredData = {
-        '@context': 'https://schema.org',
-        '@type': 'TVSeries',
-        name: anime.title,
-        description: anime.synopsis?.slice(0, 300),
-        image: anime.poster,
-        genre: parseAnimeGenres(anime.genre).map((g) => g.name),
-        numberOfEpisodes: anime.total_episode,
-        productionCompany: anime.studio ? { '@type': 'Organization', name: formatAnimeStudio(anime.studio) } : undefined,
-        datePublished: anime.release_date,
-        aggregateRating: anime.score
-          ? { '@type': 'AggregateRating', ratingValue: anime.score, bestRating: '10' }
-          : undefined,
-      }
-    }
-  } catch {
-    // structured data is non-critical
+  const scoreNum = anime?.score ? Number.parseFloat(String(anime.score)) : Number.NaN
+  const episodeCount = anime?.total_episode ? Number.parseInt(String(anime.total_episode), 10) : Number.NaN
+  const studioName = anime?.studio ? formatAnimeStudio(anime.studio) : ''
+
+  const jsonLd = {
+    '@context': 'https://schema.org',
+    '@graph': [
+      buildBreadcrumbJsonLd([
+        { name: 'Home', path: '/' },
+        { name: anime?.title || slugToTitle(slug), path: `/anime/${encodeURIComponent(slug)}` },
+      ]),
+      ...(anime
+        ? [
+            {
+              '@type': 'TVSeries',
+              '@id': animeUrl,
+              url: animeUrl,
+              name: anime.title,
+              ...(anime.japanese ? { alternateName: anime.japanese } : {}),
+              description: cleanMetaText(anime.synopsis, `Streaming anime ${anime.title} sub indo di ${SITE_NAME}.`, 300),
+              image: anime.poster,
+              inLanguage: 'id',
+              genre: parseAnimeGenres(anime.genre).map((g) => g.name),
+              ...(Number.isFinite(episodeCount) && episodeCount > 0 ? { numberOfEpisodes: episodeCount } : {}),
+              ...(studioName && studioName !== '—'
+                ? { productionCompany: { '@type': 'Organization', name: studioName } }
+                : {}),
+              ...(anime.release_date ? { datePublished: anime.release_date } : {}),
+              ...(Number.isFinite(scoreNum) && scoreNum > 0
+                ? {
+                    aggregateRating: {
+                      '@type': 'AggregateRating',
+                      ratingValue: scoreNum,
+                      bestRating: 10,
+                      worstRating: 1,
+                    },
+                  }
+                : {}),
+            },
+          ]
+        : []),
+    ],
   }
 
   return (
     <>
-      {structuredData && (
-        <script
-          type="application/ld+json"
-          dangerouslySetInnerHTML={{ __html: JSON.stringify(structuredData) }}
-        />
-      )}
+      <script
+        type="application/ld+json"
+        dangerouslySetInnerHTML={{ __html: JSON.stringify(jsonLd) }}
+      />
       <AnimeClientPage slug={slug} />
     </>
   )

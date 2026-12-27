@@ -228,6 +228,13 @@ function EpisodeList({
   )
 }
 
+function resolvePlayerSrc(url: string): string {
+  if (/^https?:\/\/(?:[a-z0-9-]+\.)?desustream\.(net|info|me|com)\//i.test(url)) {
+    return `/api/player?url=${encodeURIComponent(url)}`
+  }
+  return url
+}
+
 export default function WatchClientPage({ slug, episode: episodeSlug }: { slug: string; episode: string }) {
   const router = useRouter()
   const { user } = useAuth()
@@ -240,25 +247,49 @@ export default function WatchClientPage({ slug, episode: episodeSlug }: { slug: 
   const [selectedQuality, setSelectedQuality] = useState('')
   const [selectedServer, setSelectedServer] = useState('')
   const [iframeSrc, setIframeSrc] = useState<string | null>(null)
+  const [directVideoSrc, setDirectVideoSrc] = useState<string | null>(null)
   const [iframeLoading, setIframeLoading] = useState(false)
   const [iframeError, setIframeError] = useState<string | null>(null)
 
   const loadMirror = async (content: string) => {
+    setDirectVideoSrc(null)
     setIframeSrc(null)
     setIframeLoading(true)
     setIframeError(null)
     try {
+      // Coba endpoint cepat 1-request (/api/otakudesu/iframe)
+      try {
+        const fastData = await fetchJson<{ result: { iframe?: string | null } | string }>(
+          API.otakudesu.iframeFast(content)
+        )
+        const fastResult = fastData?.result
+        const fastUrl =
+          typeof fastResult === 'object' && fastResult !== null
+            ? fastResult.iframe?.trim()
+            : typeof fastResult === 'string'
+              ? fastResult.trim()
+              : ''
+
+        if (fastUrl && (fastUrl.startsWith('http://') || fastUrl.startsWith('https://'))) {
+          setIframeSrc(resolvePlayerSrc(fastUrl))
+          return
+        }
+      } catch {
+        // Lanjut ke fallback /nonce + /getiframe jika endpoint baru belum tersedia / error
+      }
+
+      // Fallback ke endpoint lama (/nonce + /getiframe)
       const nonceData = await fetchJson<{ result: string }>(API.otakudesu.nonce)
       const nonce = nonceData?.result
       if (!nonce) throw new Error('Failed to get security token')
       const iframeData = await fetchJson<{ result: string }>(API.otakudesu.iframe(content, nonce))
       const raw = iframeData?.result?.trim() ?? ''
       if (raw.startsWith('http://') || raw.startsWith('https://')) {
-        setIframeSrc(raw)
+        setIframeSrc(resolvePlayerSrc(raw))
       } else {
         const parsed = new DOMParser().parseFromString(raw, 'text/html')
         const iframe = parsed.querySelector('iframe')
-        if (iframe?.src) setIframeSrc(iframe.src)
+        if (iframe?.src) setIframeSrc(resolvePlayerSrc(iframe.src))
         else throw new Error('Player could not be loaded')
       }
     } catch (err: unknown) {
@@ -292,8 +323,14 @@ export default function WatchClientPage({ slug, episode: episodeSlug }: { slug: 
         setEpisodeData(epData.result)
         if (animeData?.result) setAnimeDetail(animeData.result as AnimeDetail)
 
-        if (epData.result.stream_url) {
-          setIframeSrc(epData.result.stream_url)
+        if (epData.result.direct_url) {
+          setDirectVideoSrc(epData.result.direct_url)
+          setIframeSrc(null)
+          setSelectedQuality('Default')
+          setSelectedServer('Default')
+        } else if (epData.result.stream_url) {
+          setDirectVideoSrc(null)
+          setIframeSrc(resolvePlayerSrc(epData.result.stream_url))
           setSelectedQuality('Default')
           setSelectedServer('Default')
         } else {
@@ -392,6 +429,14 @@ export default function WatchClientPage({ slug, episode: episodeSlug }: { slug: 
                     Refresh
                   </button>
                 </div>
+              ) : directVideoSrc ? (
+                <video
+                  src={directVideoSrc}
+                  controls
+                  playsInline
+                  preload="metadata"
+                  className="w-full h-full object-contain bg-black"
+                />
               ) : (
                 <iframe
                   tabIndex={-1}
@@ -439,7 +484,13 @@ export default function WatchClientPage({ slug, episode: episodeSlug }: { slug: 
                     onSelectStream={() => {
                       setSelectedQuality('Default')
                       setSelectedServer('Default')
-                      setIframeSrc(episodeData.stream_url ?? null)
+                      if (episodeData.direct_url) {
+                        setDirectVideoSrc(episodeData.direct_url)
+                        setIframeSrc(null)
+                      } else {
+                        setDirectVideoSrc(null)
+                        setIframeSrc(episodeData.stream_url ? resolvePlayerSrc(episodeData.stream_url) : null)
+                      }
                     }}
                     loading={iframeLoading}
                   />

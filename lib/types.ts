@@ -87,6 +87,9 @@ export interface EpisodeDetail {
   has_previous_episode?: boolean
   previous_episode?: { slug: string }
   stream_url?: string
+  direct_url?: string | null
+  stream_provider?: string
+  original_stream_url?: string
   mirror?: Record<string, Array<{ nama: string; content: string }>>
   download?: Record<string, Array<{ provider: string; link: string }>>
 }

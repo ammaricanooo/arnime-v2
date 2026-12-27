@@ -3,8 +3,7 @@ import './globals.css'
 import AppShell from '../components/AppShell'
 import { Suspense } from 'react'
 import { ThemeProvider } from '../lib/ThemeProvider'
-
-const BASE_URL = 'https://nexnime.vercel.app'
+import { SITE_NAME, SITE_URL } from '../lib/seo'
 
 export const viewport = {
   width: 'device-width',
@@ -17,26 +16,33 @@ export const viewport = {
 }
 
 export const metadata: Metadata = {
-  metadataBase: new URL(BASE_URL),
+  metadataBase: new URL(SITE_URL),
   title: {
     default: 'NexNime — Nonton Anime Sub Indo & Baca Komik Bahasa Indonesia',
     template: '%s | NexNime',
   },
   description:
-    'NexNime adalah platform streaming anime sub indo (Otakudesu) dan baca komik bahasa Indonesia (Komiku) dengan desain editorial modern.',
+    'NexNime adalah platform streaming anime sub indo (Otakudesu) dan baca komik bahasa Indonesia (Komiku) gratis, cepat, dan lengkap.',
+  applicationName: SITE_NAME,
   keywords: [
     'nexnime',
     'nonton anime sub indo',
     'streaming anime terbaru',
+    'anime ongoing sub indo',
     'jadwal rilis anime',
-    'anime ongoing',
     'baca komik sub indo',
+    'baca manga manhwa manhua',
     'komiku',
     'otakudesu',
   ],
-  authors: [{ name: 'NexNime' }],
-  creator: 'NexNime',
-  publisher: 'NexNime',
+  authors: [{ name: SITE_NAME, url: SITE_URL }],
+  creator: SITE_NAME,
+  publisher: SITE_NAME,
+  formatDetection: {
+    telephone: false,
+    email: false,
+    address: false,
+  },
   robots: {
     index: true,
     follow: true,
@@ -49,21 +55,50 @@ export const metadata: Metadata = {
     },
   },
   openGraph: {
-    title: 'NexNime — Anime Sub Indo & Komik Bahasa Indonesia',
-    description: 'Streaming anime sub indo dan baca komik terbaru hanya di NexNime.',
-    url: BASE_URL,
+    title: 'NexNime — Nonton Anime Sub Indo & Baca Komik Bahasa Indonesia',
+    description: 'Streaming anime sub indo dan baca manga, manhwa, serta manhua terbaru hanya di NexNime.',
+    url: SITE_URL,
     type: 'website',
     locale: 'id_ID',
-    siteName: 'NexNime',
+    siteName: SITE_NAME,
   },
   twitter: {
     card: 'summary_large_image',
-    title: 'NexNime — Anime Sub Indo & Komik Bahasa Indonesia',
-    description: 'Streaming anime sub indo dan baca komik terbaru hanya di NexNime.',
+    title: 'NexNime — Nonton Anime Sub Indo & Baca Komik Bahasa Indonesia',
+    description: 'Streaming anime sub indo dan baca manga, manhwa, serta manhua terbaru hanya di NexNime.',
   },
   alternates: {
-    canonical: BASE_URL,
+    canonical: './',
   },
+}
+
+const SITE_GRAPH_JSON_LD = {
+  '@context': 'https://schema.org',
+  '@graph': [
+    {
+      '@type': 'Organization',
+      '@id': `${SITE_URL}/#organization`,
+      name: SITE_NAME,
+      url: SITE_URL,
+    },
+    {
+      '@type': 'WebSite',
+      '@id': `${SITE_URL}/#website`,
+      url: SITE_URL,
+      name: SITE_NAME,
+      description: 'Streaming anime sub indo (Otakudesu) dan baca komik bahasa Indonesia (Komiku).',
+      inLanguage: 'id-ID',
+      publisher: { '@id': `${SITE_URL}/#organization` },
+      potentialAction: {
+        '@type': 'SearchAction',
+        target: {
+          '@type': 'EntryPoint',
+          urlTemplate: `${SITE_URL}/search?q={search_term_string}`,
+        },
+        'query-input': 'required name=search_term_string',
+      },
+    },
+  ],
 }
 
 export default function RootLayout({ children }: Readonly<{ children: React.ReactNode }>) {
@@ -83,23 +118,7 @@ export default function RootLayout({ children }: Readonly<{ children: React.Reac
         />
         <script
           type="application/ld+json"
-          dangerouslySetInnerHTML={{
-            __html: JSON.stringify({
-              '@context': 'https://schema.org',
-              '@type': 'WebSite',
-              name: 'NexNime',
-              url: BASE_URL,
-              description: 'Streaming anime sub indo dan baca komik terbaru.',
-              potentialAction: {
-                '@type': 'SearchAction',
-                target: {
-                  '@type': 'EntryPoint',
-                  urlTemplate: `${BASE_URL}/search?q={search_term_string}`,
-                },
-                'query-input': 'required name=search_term_string',
-              },
-            }),
-          }}
+          dangerouslySetInnerHTML={{ __html: JSON.stringify(SITE_GRAPH_JSON_LD) }}
         />
       </head>
       <body className="antialiased">
