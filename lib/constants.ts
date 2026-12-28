@@ -1,4 +1,6 @@
-export const API_BASE = 'https://api.ammaricano.id/api'
+export const API_BASE = (
+  process.env.NEXT_PUBLIC_API_BASE_URL || 'https://api.ammaricano.id/api'
+).replace(/\/+$/, '')
 
 export const API = {
   otakudesu: {

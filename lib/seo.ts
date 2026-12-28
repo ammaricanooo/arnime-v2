@@ -2,7 +2,9 @@ import { cache } from 'react'
 import { API } from './constants'
 import type { AnimeDetail, ComicDetail, EpisodeDetail } from './types'
 
-export const SITE_URL = 'https://nexnime.vercel.app'
+export const SITE_URL = (
+  process.env.NEXT_PUBLIC_SITE_URL || 'https://nexnime.ammaricano.id'
+).replace(/\/+$/, '')
 export const SITE_NAME = 'NexNime'
 
 export function slugToTitle(slug: string): string {
