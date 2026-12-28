@@ -3,6 +3,8 @@
 import { usePathname, useRouter } from 'next/navigation'
 import Header from './Header'
 import BottomNav from './BottomNav'
+import Footer from './Footer'
+import SaweriaModal from './SaweriaModal'
 import { ROUTES } from '@/lib/constants'
 
 function getActiveTab(pathname: string): string {
@@ -32,15 +34,17 @@ export default function AppShell({ children }: { children: React.ReactNode }) {
 
       <main className="flex-1 w-full">
         <div
-          className={`relative max-w-[1400px] mx-auto w-full px-4 pb-24 md:px-10 md:pb-14 ${
-            isComicReader ? 'py-3 md:py-6' : 'py-6 md:py-8'
+          className={`relative max-w-[1400px] mx-auto w-full px-4 md:px-10 ${
+            isComicReader ? 'py-3 pb-10 md:py-6 md:pb-12' : 'py-6 pb-12 md:py-8 md:pb-16'
           }`}
         >
           {children}
         </div>
       </main>
 
+      {!isComicReader && <Footer />}
       <BottomNav activeTab={activeTab} onTabChange={handleTabChange} />
+      <SaweriaModal />
     </div>
   )
 }
