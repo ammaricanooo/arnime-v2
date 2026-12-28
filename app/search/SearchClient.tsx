@@ -1,7 +1,7 @@
 'use client'
 
-import { useState, useEffect } from 'react'
-import { useSearchParams } from 'next/navigation'
+import { useState, useEffect, useRef } from 'react'
+import { useRouter, useSearchParams } from 'next/navigation'
 import ContentGrid from '@/components/ContentGrid'
 import ComicContentGrid from '@/components/ComicContentGrid'
 import PageHeader from '@/components/ui/PageHeader'
@@ -12,20 +12,49 @@ import { db } from '@/lib/firebase'
 import { collection, query, where, getDocs, doc, setDoc, deleteDoc } from 'firebase/firestore'
 import useAuth from '@/lib/useAuth'
 import type { AnimeItem, Comic } from '@/lib/types'
-import { Tv, BookOpen, Layers } from 'lucide-react'
+import { Tv, BookOpen, Layers, Search, X, Loader2 } from 'lucide-react'
 import Swal from 'sweetalert2'
 
-export default function SearchPage() {
+export default function SearchClient() {
+  const router = useRouter()
   const searchParams = useSearchParams()
   const q = searchParams?.get('q') ?? ''
   const { user } = useAuth()
 
+  const [draftQuery, setDraftQuery] = useState<string | null>(null)
   const [activeFilter, setActiveFilter] = useState<'all' | 'anime' | 'comic'>('all')
   const [animes, setAnimes] = useState<AnimeItem[]>([])
   const [comics, setComics] = useState<Comic[]>([])
   const [loading, setLoading] = useState(false)
   const [searched, setSearched] = useState(false)
   const [likedSlugs, setLikedSlugs] = useState<string[]>([])
+  const debounceRef = useRef<ReturnType<typeof setTimeout> | null>(null)
+
+  const inputValue = draftQuery !== null ? draftQuery : q
+
+  const handleInputChange = (val: string) => {
+    setDraftQuery(val)
+    if (debounceRef.current) clearTimeout(debounceRef.current)
+    debounceRef.current = setTimeout(() => {
+      const trimmed = val.trim()
+      router.replace(trimmed ? `/search?q=${encodeURIComponent(trimmed)}` : '/search', {
+        scroll: false,
+      })
+      setDraftQuery(null)
+    }, 350)
+  }
+
+  const handleClear = () => {
+    if (debounceRef.current) clearTimeout(debounceRef.current)
+    setDraftQuery(null)
+    router.replace('/search', { scroll: false })
+  }
+
+  useEffect(() => {
+    return () => {
+      if (debounceRef.current) clearTimeout(debounceRef.current)
+    }
+  }, [])
 
   useEffect(() => {
     if (!user) return
@@ -44,7 +73,8 @@ export default function SearchPage() {
     let cancelled = false
 
     async function runSearch() {
-      if (!q.trim()) {
+      const trimmed = q.trim()
+      if (!trimmed) {
         setAnimes([])
         setComics([])
         setSearched(false)
@@ -56,7 +86,7 @@ export default function SearchPage() {
       setSearched(true)
 
       const [otaku, komiku] = await Promise.allSettled([
-        fetchJson<{ result: AnimeItem[] }>(API.otakudesu.search(q)),
+        fetchJson<{ result: AnimeItem[] }>(API.otakudesu.search(trimmed)),
         fetchJson<{
           result: Array<{
             title: string
@@ -68,7 +98,7 @@ export default function SearchPage() {
             description?: string
             slug?: string
           }>
-        }>(API.komiku.search(q)),
+        }>(API.komiku.search(trimmed)),
       ])
 
       if (cancelled) return
@@ -160,40 +190,66 @@ export default function SearchPage() {
         }
       />
 
+      {/* Inline Debounced Search Input */}
+      <div className="mb-6">
+        <div className="relative max-w-xl">
+          <Search className="absolute left-3.5 top-1/2 -translate-y-1/2 w-4 h-4 text-zinc-400" />
+          <input
+            type="search"
+            value={inputValue}
+            onChange={(e) => handleInputChange(e.target.value)}
+            placeholder="Ketik judul anime atau komik..."
+            className="w-full pl-10 pr-10 py-3 bg-white dark:bg-[#141414] border border-zinc-300 dark:border-zinc-800 text-sm text-zinc-950 dark:text-white placeholder-zinc-400 focus:outline-none focus:border-red-600 transition-colors"
+          />
+          {loading ? (
+            <Loader2 className="absolute right-3.5 top-1/2 -translate-y-1/2 w-4 h-4 animate-spin text-red-600" />
+          ) : inputValue ? (
+            <button
+              type="button"
+              onClick={handleClear}
+              className="absolute right-3 top-1/2 -translate-y-1/2 p-1 text-zinc-400 hover:text-zinc-950 dark:hover:text-white cursor-pointer"
+              aria-label="Clear search"
+            >
+              <X className="w-4 h-4" />
+            </button>
+          ) : null}
+        </div>
+      </div>
+
       {searched && total > 0 && (
-        <div className="inline-flex flex-wrap border border-zinc-300 dark:border-zinc-800 divide-x divide-zinc-300 dark:divide-zinc-800 bg-white dark:bg-[#141414] mb-8">
+        <div className="grid grid-cols-3 sm:inline-flex w-full sm:w-auto border border-zinc-300 dark:border-zinc-800 divide-x divide-zinc-300 dark:divide-zinc-800 bg-white dark:bg-[#141414] mb-8">
           <button
             onClick={() => setActiveFilter('all')}
-            className={`flex items-center gap-2 px-4 py-2 text-[11px] font-bold uppercase tracking-[0.14em] transition-colors cursor-pointer ${
+            className={`flex items-center justify-center gap-1.5 px-2 sm:px-4 py-2 text-[10px] sm:text-[11px] font-bold uppercase tracking-[0.06em] sm:tracking-[0.14em] whitespace-nowrap transition-colors cursor-pointer ${
               activeFilter === 'all'
                 ? 'bg-red-600 text-white'
                 : 'text-zinc-600 dark:text-zinc-300 hover:bg-zinc-100 dark:hover:bg-zinc-900'
             }`}
           >
-            <Layers className="w-3.5 h-3.5" />
-            <span>Semua ({total})</span>
+            <Layers className="w-3.5 h-3.5 shrink-0" />
+            <span className="truncate">Semua ({total})</span>
           </button>
           <button
             onClick={() => setActiveFilter('anime')}
-            className={`flex items-center gap-2 px-4 py-2 text-[11px] font-bold uppercase tracking-[0.14em] transition-colors cursor-pointer ${
+            className={`flex items-center justify-center gap-1.5 px-2 sm:px-4 py-2 text-[10px] sm:text-[11px] font-bold uppercase tracking-[0.06em] sm:tracking-[0.14em] whitespace-nowrap transition-colors cursor-pointer ${
               activeFilter === 'anime'
                 ? 'bg-red-600 text-white'
                 : 'text-zinc-600 dark:text-zinc-300 hover:bg-zinc-100 dark:hover:bg-zinc-900'
             }`}
           >
-            <Tv className="w-3.5 h-3.5" />
-            <span>Anime ({animes.length})</span>
+            <Tv className="w-3.5 h-3.5 shrink-0" />
+            <span className="truncate">Anime ({animes.length})</span>
           </button>
           <button
             onClick={() => setActiveFilter('comic')}
-            className={`flex items-center gap-2 px-4 py-2 text-[11px] font-bold uppercase tracking-[0.14em] transition-colors cursor-pointer ${
+            className={`flex items-center justify-center gap-1.5 px-2 sm:px-4 py-2 text-[10px] sm:text-[11px] font-bold uppercase tracking-[0.06em] sm:tracking-[0.14em] whitespace-nowrap transition-colors cursor-pointer ${
               activeFilter === 'comic'
                 ? 'bg-red-600 text-white'
                 : 'text-zinc-600 dark:text-zinc-300 hover:bg-zinc-100 dark:hover:bg-zinc-900'
             }`}
           >
-            <BookOpen className="w-3.5 h-3.5" />
-            <span>Komik ({comics.length})</span>
+            <BookOpen className="w-3.5 h-3.5 shrink-0" />
+            <span className="truncate">Komik ({comics.length})</span>
           </button>
         </div>
       )}
@@ -247,7 +303,7 @@ export default function SearchPage() {
 
       {!searched && !loading && (
         <div className="border border-zinc-300 dark:border-zinc-800 bg-white dark:bg-[#141414] text-center py-20 text-zinc-500 text-xs uppercase tracking-[0.14em] font-semibold">
-          Gunakan bilah pencarian di atas untuk mencari anime atau komik
+          Ketik kata kunci di kotak pencarian untuk menampilkan hasil secara langsung
         </div>
       )}
     </>

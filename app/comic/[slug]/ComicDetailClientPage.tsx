@@ -127,12 +127,12 @@ export default function ComicDetailClientPage() {
   const latestChSlug = latestCh ? (latestCh.slug || (latestCh.url.split('/').filter(Boolean).pop() ?? '')) : ''
 
   const chapterButtonClass =
-    'flex items-center gap-3 p-3 bg-white/95 dark:bg-[#141414]/95 border border-zinc-300 dark:border-zinc-800 hover:border-red-600 hover:bg-zinc-50 dark:hover:bg-zinc-900 transition-colors group text-left cursor-pointer'
+    'min-w-0 flex items-center gap-3 p-3 bg-white/95 dark:bg-[#141414]/95 border border-zinc-300 dark:border-zinc-800 hover:border-red-600 hover:bg-zinc-50 dark:hover:bg-zinc-900 transition-colors group text-left cursor-pointer'
 
   return (
     <div className="pb-10">
       {/* Preserved blurred poster gradient backdrop */}
-      <div className="absolute inset-x-0 -top-5 md:-top-6 -mx-4 md:-mx-10 h-[420px] z-0 overflow-hidden pointer-events-none mask-[linear-gradient(to_bottom,black_0%,transparent_85%)]">
+      <div className="absolute -inset-x-4 md:-inset-x-10 -top-5 md:-top-6 h-[420px] z-0 overflow-hidden pointer-events-none mask-[linear-gradient(to_bottom,black_0%,transparent_85%)]">
         <img
           src={comic.thumbnail || '/placeholder.svg'}
           alt=""
@@ -168,7 +168,7 @@ export default function ComicDetailClientPage() {
 
       <div className="relative z-10 grid grid-cols-1 md:grid-cols-12 gap-6 lg:gap-10">
         {/* Poster & Quick Actions (compact on mobile, sticky column on desktop) */}
-        <div className="md:col-span-4 lg:col-span-3">
+        <div className="md:col-span-4 lg:col-span-3 min-w-0">
           <div className="md:sticky md:top-24 grid grid-cols-[120px_1fr] sm:grid-cols-[150px_1fr] md:grid-cols-1 gap-4 items-end md:items-stretch">
             <div className="border border-zinc-300 dark:border-zinc-700 bg-zinc-200 dark:bg-zinc-900">
               <img
@@ -179,10 +179,10 @@ export default function ComicDetailClientPage() {
               />
             </div>
 
-            <div className="space-y-2">
+            <div className="min-w-0 space-y-2">
               <div className="md:hidden space-y-1 pb-1">
                 {(comic.type || comic.status) && (
-                  <p className="text-[10px] font-bold uppercase tracking-[0.16em] text-red-600">
+                  <p className="text-[10px] font-bold uppercase tracking-[0.16em] text-red-600 truncate">
                     {[comic.type, comic.status].filter(Boolean).join(' · ')}
                   </p>
                 )}
@@ -213,7 +213,7 @@ export default function ComicDetailClientPage() {
         </div>
 
         {/* Info & Chapters */}
-        <div className="md:col-span-8 lg:col-span-9 space-y-6">
+        <div className="md:col-span-8 lg:col-span-9 min-w-0 space-y-6">
           <div className="hidden md:block">
             <div className="flex flex-wrap items-center gap-2 mb-3">
               {comic.type && (

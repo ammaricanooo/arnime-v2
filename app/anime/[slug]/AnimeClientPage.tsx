@@ -117,12 +117,12 @@ export default function AnimeClientPage({ slug }: { slug: string }) {
 
   const firstEpisode = detail.episodes?.[0]
   const episodeButtonClass =
-    'flex items-center gap-3 p-3.5 bg-white/95 dark:bg-[#141414]/95 border border-zinc-300 dark:border-zinc-800 hover:border-red-600 hover:bg-zinc-50 dark:hover:bg-zinc-900 transition-colors group text-left cursor-pointer'
+    'min-w-0 flex items-center gap-3 p-3.5 bg-white/95 dark:bg-[#141414]/95 border border-zinc-300 dark:border-zinc-800 hover:border-red-600 hover:bg-zinc-50 dark:hover:bg-zinc-900 transition-colors group text-left cursor-pointer'
 
   return (
     <div className="pb-10">
       {/* Preserved blurred poster gradient backdrop */}
-      <div className="absolute inset-x-0 -top-5 md:-top-6 -mx-4 md:-mx-10 h-[420px] z-0 overflow-hidden pointer-events-none mask-[linear-gradient(to_bottom,black_0%,transparent_85%)]">
+      <div className="absolute -inset-x-4 md:-inset-x-10 -top-5 md:-top-6 h-[420px] z-0 overflow-hidden pointer-events-none mask-[linear-gradient(to_bottom,black_0%,transparent_85%)]">
         <img
           src={detail.poster || '/placeholder.svg'}
           alt=""
@@ -162,7 +162,7 @@ export default function AnimeClientPage({ slug }: { slug: string }) {
 
       <div className="relative z-10 grid grid-cols-1 md:grid-cols-12 gap-6 lg:gap-10">
         {/* Poster (compact on mobile, sticky column on desktop) */}
-        <div className="md:col-span-3">
+        <div className="md:col-span-3 min-w-0">
           <div className="md:sticky md:top-24 grid grid-cols-[120px_1fr] sm:grid-cols-[150px_1fr] md:grid-cols-1 gap-4 items-end md:items-stretch">
             <div className="border border-zinc-300 dark:border-zinc-700 bg-zinc-200 dark:bg-zinc-900">
               <img
@@ -172,9 +172,9 @@ export default function AnimeClientPage({ slug }: { slug: string }) {
                 className="w-full object-cover aspect-3/4 block"
               />
             </div>
-            <div className="space-y-2 md:space-y-3">
+            <div className="min-w-0 space-y-2 md:space-y-3">
               <div className="md:hidden space-y-1">
-                <p className="text-[10px] font-bold uppercase tracking-[0.16em] text-red-600">
+                <p className="text-[10px] font-bold uppercase tracking-[0.16em] text-red-600 truncate">
                   {detail.tipe || 'Anime'} · {detail.status || 'Unknown'}
                 </p>
                 <p className="text-sm font-black text-zinc-950 dark:text-white line-clamp-2 leading-snug">
@@ -186,7 +186,7 @@ export default function AnimeClientPage({ slug }: { slug: string }) {
                   onClick={() => handleWatch(firstEpisode.slug, firstEpisode.episode)}
                   className="w-full flex items-center justify-center gap-2 py-3 px-4 bg-red-600 hover:bg-red-700 text-white font-bold text-xs uppercase tracking-[0.14em] transition-colors cursor-pointer"
                 >
-                  <Play className="w-4 h-4 fill-current" />
+                  <Play className="w-4 h-4 fill-current shrink-0" />
                   <span>Putar Episode 1</span>
                 </button>
               )}
@@ -195,7 +195,7 @@ export default function AnimeClientPage({ slug }: { slug: string }) {
         </div>
 
         {/* Info */}
-        <div className="md:col-span-9 space-y-6">
+        <div className="md:col-span-9 min-w-0 space-y-6">
           <div className="hidden md:block">
             <div className="flex flex-wrap items-center gap-2 mb-3">
               <span className="px-2.5 py-1 bg-red-600 text-white text-[10px] font-bold uppercase tracking-[0.16em]">
@@ -234,17 +234,17 @@ export default function AnimeClientPage({ slug }: { slug: string }) {
 
           {/* Meta */}
           <div className="grid grid-cols-2 sm:grid-cols-4 border border-zinc-300 dark:border-zinc-800 divide-y sm:divide-y-0 sm:divide-x divide-zinc-300 dark:divide-zinc-800 bg-white/90 dark:bg-[#141414]/90 backdrop-blur-md">
-            <div className="p-4">
+            <div className="p-4 min-w-0">
               <p className="text-[10px] text-zinc-400 font-bold uppercase tracking-[0.16em] mb-1">Studio</p>
-              <p className="text-sm font-semibold text-zinc-900 dark:text-zinc-100">
+              <p className="text-sm font-semibold text-zinc-900 dark:text-zinc-100 break-words">
                 {formatAnimeStudio(detail.studio)}
               </p>
             </div>
-            <div className="p-4">
+            <div className="p-4 min-w-0">
               <p className="text-[10px] text-zinc-400 font-bold uppercase tracking-[0.16em] mb-1">Rilis</p>
-              <p className="text-sm font-semibold text-zinc-900 dark:text-zinc-100">{detail.release_date || '—'}</p>
+              <p className="text-sm font-semibold text-zinc-900 dark:text-zinc-100 break-words">{detail.release_date || '—'}</p>
             </div>
-            <div className="col-span-2 p-4">
+            <div className="col-span-2 p-4 min-w-0">
               <p className="text-[10px] text-zinc-400 font-bold uppercase tracking-[0.16em] mb-2">Genre</p>
               <div className="flex flex-wrap gap-1.5">
                 {parseAnimeGenres(detail.genre).map((g) => (
@@ -280,7 +280,7 @@ export default function AnimeClientPage({ slug }: { slug: string }) {
                 {detail.episodes.map((ep, idx) => (
                   <button key={ep.slug} onClick={() => handleWatch(ep.slug, ep.episode)} className={episodeButtonClass}>
                     <PlayCircle className="w-6 h-6 text-zinc-400 group-hover:text-red-600 transition-colors shrink-0" />
-                    <div className="min-w-0">
+                    <div className="min-w-0 flex-1">
                       <p className="text-[10px] font-bold text-zinc-400 uppercase tracking-[0.14em] tabular-nums">Episode {idx + 1}</p>
                       <p className="text-xs font-bold truncate text-zinc-900 dark:text-zinc-100 mt-0.5">{ep.episode}</p>
                     </div>
@@ -300,7 +300,7 @@ export default function AnimeClientPage({ slug }: { slug: string }) {
                 {detail.batch.map((b) => (
                   <button key={b.slug} onClick={() => handleBatch(b.slug, b.episode)} className={`${episodeButtonClass} w-full`}>
                     <Package className="w-5 h-5 text-zinc-400 group-hover:text-red-600 transition-colors shrink-0" />
-                    <p className="text-sm font-semibold truncate text-zinc-900 dark:text-zinc-100">{b.episode}</p>
+                    <p className="min-w-0 flex-1 text-sm font-semibold truncate text-zinc-900 dark:text-zinc-100">{b.episode}</p>
                   </button>
                 ))}
               </div>
@@ -317,7 +317,7 @@ export default function AnimeClientPage({ slug }: { slug: string }) {
                 {detail.lengkap.map((f) => (
                   <button key={f.slug} onClick={() => handleFull(f.slug, f.episode)} className={`${episodeButtonClass} w-full`}>
                     <Layers className="w-5 h-5 text-zinc-400 group-hover:text-red-600 transition-colors shrink-0" />
-                    <p className="text-sm font-semibold truncate text-zinc-900 dark:text-zinc-100">{f.episode}</p>
+                    <p className="min-w-0 flex-1 text-sm font-semibold truncate text-zinc-900 dark:text-zinc-100">{f.episode}</p>
                   </button>
                 ))}
               </div>

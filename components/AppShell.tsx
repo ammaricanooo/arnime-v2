@@ -32,7 +32,7 @@ export default function AppShell({ children }: { children: React.ReactNode }) {
     <div className="min-h-screen flex flex-col bg-[#f7f7f5] dark:bg-[#0c0c0c] text-zinc-900 dark:text-zinc-50">
       <Header activeTab={activeTab} onTabChange={handleTabChange} hideOnScroll={isComicReader} />
 
-      <main className="flex-1 w-full">
+      <main className="flex-1 w-full overflow-x-clip">
         <div
           className={`relative max-w-[1400px] mx-auto w-full px-4 md:px-10 ${
             isComicReader ? 'py-3 pb-10 md:py-6 md:pb-12' : 'py-6 pb-12 md:py-8 md:pb-16'
