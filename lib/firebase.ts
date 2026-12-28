@@ -6,6 +6,7 @@ import {
   GoogleAuthProvider,
   GithubAuthProvider,
   signInWithPopup,
+  signInWithRedirect,
   signOut,
   onAuthStateChanged,
   getRedirectResult,
@@ -29,6 +30,7 @@ if (!getApps().length) {
 export const auth = getAuth()
 export const googleProvider = new GoogleAuthProvider()
 export const githubProvider = new GithubAuthProvider()
+githubProvider.addScope("user:email")
 export const db = getFirestore()
 
 // Keep backward-compat export
@@ -40,6 +42,10 @@ export async function signInWithGoogle() {
 
 export async function signInWithGithub() {
   return signInWithPopup(auth, githubProvider)
+}
+
+export async function signInWithRedirectProvider(target: "google" | "github") {
+  return signInWithRedirect(auth, target === "google" ? googleProvider : githubProvider)
 }
 
 export async function signOutUser() {
